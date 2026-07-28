@@ -1,0 +1,250 @@
+/*
+ * Paleta navy + verde (marca Hexora ERP: "H" en navy oscuro con un
+ * degradado verde): acento primario verde con navy como segundo tono
+ * oscuro para profundidad, superficies claras con sombras suaves
+ * y bordes muy redondeados, al estilo de un dashboard SaaS moderno.
+ * Se inyectan sobre las variables de Bootstrap 5.3 en vez de pelear
+ * contra sus clases utilitarias, y reutilizan las custom properties de
+ * theme.css (--accent*, --navy*, --shadow*, etc.) para que ambos archivos
+ * queden sincronizados. La tipografia (Source Serif/IBM Plex) no se toca:
+ * la usa tambien el login, que debe quedar intacto.
+ */
+:root {
+  --ib-green: var(--accent, #1eae76);
+  --ib-green-dark: var(--accent-strong, #178a5e);
+  --ib-green-light: var(--accent-light, #4ecf9c);
+  --ib-navy: var(--navy, #1a2744);
+
+  --bs-primary: var(--ib-green);
+  --bs-primary-rgb: 30, 174, 118;
+  --bs-primary-text-emphasis: var(--ib-green-dark);
+  --bs-primary-bg-subtle: var(--accent-soft, #e4f6ee);
+  --bs-primary-border-subtle: var(--accent-border-subtle, #bfeed9);
+  --bs-link-color: var(--ib-green-dark);
+  --bs-link-color-rgb: 23, 138, 94;
+  --bs-link-hover-color: var(--ib-green);
+  --bs-link-hover-color-rgb: 30, 174, 118;
+
+  --bs-secondary: var(--ib-navy);
+  --bs-secondary-rgb: 26, 39, 68;
+
+  --bs-body-font-family: "IBM Plex Sans", system-ui, sans-serif;
+  --bs-body-font-size: 0.9375rem;
+  --bs-body-color: var(--text, #211f2e);
+  --bs-body-bg: var(--bg, #f6f5fb);
+  --bs-border-radius: 1rem;
+  --bs-border-radius-sm: 0.7rem;
+  --bs-border-radius-lg: 1.35rem;
+  --bs-border-color: var(--border, #e6e4f2);
+
+  --font-display: "Source Serif 4", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+/* Fondo ambiental sutil: un par de manchas de gradiente muy suaves, fijas
+   al viewport, para que el lienzo no se sienta plano sin restar legibilidad. */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60rem 40rem at 100% -10%, rgba(30, 174, 118, 0.10), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgba(26, 39, 68, 0.07), transparent 60%);
+  background-attachment: fixed;
+}
+
+.btn {
+  font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-primary {
+  --bs-btn-color: var(--accent-contrast, #fff);
+  --bs-btn-bg: var(--ib-green);
+  --bs-btn-border-color: var(--ib-green);
+  --bs-btn-hover-bg: var(--ib-green-dark);
+  --bs-btn-hover-border-color: var(--ib-green-dark);
+  --bs-btn-active-bg: var(--ib-green-dark);
+  --bs-btn-active-border-color: var(--ib-green-dark);
+  --bs-btn-disabled-bg: var(--ib-green);
+  --bs-btn-disabled-border-color: var(--ib-green);
+  background-image: linear-gradient(135deg, var(--ib-green-light), var(--ib-green) 55%, var(--ib-navy));
+  border: none;
+  box-shadow: 0 4px 14px rgba(30, 174, 118, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: var(--shadow-glow, 0 8px 24px rgba(30, 174, 118, 0.28));
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--ib-green-dark);
+  --bs-btn-border-color: var(--ib-green);
+  --bs-btn-hover-bg: var(--ib-green);
+  --bs-btn-hover-border-color: var(--ib-green);
+  --bs-btn-active-bg: var(--ib-green-dark);
+  --bs-btn-active-border-color: var(--ib-green-dark);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--ib-green-light);
+  box-shadow: 0 0 0 0.2rem rgba(30, 174, 118, 0.18);
+}
+
+.form-check-input:checked {
+  background-color: var(--ib-green);
+  border-color: var(--ib-green);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.table {
+  --bs-table-hover-bg: var(--bs-primary-bg-subtle);
+  --bs-table-hover-color: var(--ib-green-dark);
+}
+
+.table thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, #66647a);
+  font-weight: 600;
+  border-bottom-width: 1px;
+  background: var(--surface-alt, #f1f0f9);
+}
+
+/* Tablas: tarjeta redondeada propia, sin líneas verticales, filas con
+   aire de sobra y una separación horizontal muy suave entre ellas. */
+.table-card {
+  border: 1px solid var(--border, #e6e4f2);
+  border-radius: var(--bs-border-radius-lg);
+  overflow: hidden;
+  margin: 0;
+}
+
+.app-table {
+  --bs-table-border-color: var(--border, #e6e4f2);
+}
+
+.app-table th,
+.app-table td {
+  padding: 0.9rem 1.1rem;
+  border-color: var(--border, #e6e4f2);
+}
+
+.app-table thead th {
+  border-bottom-width: 1px;
+}
+
+.app-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.app-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.card {
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--shadow-md, 0 10px 28px rgba(41, 33, 90, 0.09));
+  transition: box-shadow 0.2s ease;
+}
+
+/* Sidebar: pill activo con degradado verde, hover en verde muy claro */
+.nav-pills .nav-link {
+  border-radius: var(--bs-border-radius);
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nav-link.active {
+  color: var(--accent-contrast, #ffffff) !important;
+  background-image: linear-gradient(135deg, var(--ib-green-light), var(--ib-green-dark)) !important;
+  box-shadow: 0 4px 14px rgba(30, 174, 118, 0.3);
+}
+
+.nav-pills .nav-link:not(.active):hover {
+  color: var(--ib-green-dark);
+  background-color: var(--bs-primary-bg-subtle);
+}
+
+/* Tarjetas de acceso rapido en la pantalla de inicio */
+.nav-card {
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.nav-card:hover {
+  background-color: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary-border-subtle) !important;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+/* Ventanas modales para las acciones de "agregar": vidrio esmerilado y una
+   entrada suave en vez de aparecer de golpe. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 20, 46, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 1050;
+}
+
+.modal.d-block {
+  z-index: 1055;
+  overflow-y: auto;
+}
+
+.modal-content {
+  border: none;
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--shadow-lg, 0 24px 56px rgba(41, 33, 90, 0.16));
+  animation: modal-pop 0.16s ease-out;
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Barra de navegacion lateral: el contenido puede desbordar (muchos grupos
+   abiertos a la vez), pero no debe mostrar una barra de scroll visible. */
+.sidebar-nav-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar {
+  display: none;
+}

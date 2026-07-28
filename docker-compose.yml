@@ -1,0 +1,29 @@
+# Este compose es solo para DESARROLLO LOCAL: Keycloak corre en "start-dev"
+# (sin TLS, con un admin de conveniencia) y el frontend asume localhost:5173
+# (ver SecurityConfig). Para producción, Keycloak debe correr en modo
+# "start" (no start-dev) detrás de TLS, con su propia base de datos externa
+# (no la de desarrollo embebida) y con KEYCLOAK_ADMIN_PASSWORD saliendo de un
+# secreto real, nunca de un valor por defecto commiteado.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: inventario-keycloak
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      # Valor por defecto solo para desarrollo local; sobrescribir con la
+      # variable de entorno KEYCLOAK_ADMIN_PASSWORD (ej. en un .env no
+      # commiteado) en cualquier entorno compartido.
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      # Sin este volumen, los usuarios de finca creados en runtime (vía
+      # KeycloakAdminClient) se pierden cada vez que se recrea el
+      # contenedor: start-dev guarda su estado en una BD embebida dentro de
+      # /opt/keycloak/data, que por defecto no sobrevive fuera del contenedor.
+      - keycloak-data:/opt/keycloak/data
+
+volumes:
+  keycloak-data:
