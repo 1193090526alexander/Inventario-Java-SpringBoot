@@ -47,6 +47,8 @@ public class PedidoDtoMapper implements GenericDtoMapper<PedidoDTO, PedidoDomain
 
         return PedidoDomain.builder()
                 .idcliente(dto.getIdcliente())
+                .idempleado(dto.getIdempleado())
+                .idempresa(dto.getIdempresa())
                 .fechasolicitud(new Date())
                 .sede(sedeReferencia(dto.getSede()))
                 .fechaenvio(dto.getFechaenvio())
@@ -65,6 +67,7 @@ public class PedidoDtoMapper implements GenericDtoMapper<PedidoDTO, PedidoDomain
         return PedidoDTO.builder()
                 .idpedido(domain.getIdpedido())
                 .idcliente(domain.getIdcliente())
+                .idempleado(domain.getIdempleado())
                 .fechasolicitud(domain.getFechasolicitud())
                 .sede(sedeDtoMapper.toDto(domain.getSede()))
                 .fechaenvio(domain.getFechaenvio())

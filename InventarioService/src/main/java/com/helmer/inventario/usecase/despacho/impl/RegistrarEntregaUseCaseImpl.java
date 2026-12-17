@@ -2,14 +2,16 @@ package com.helmer.inventario.usecase.despacho.impl;
 
 import com.helmer.inventario.DespachoEntity;
 import com.helmer.inventario.DespachoRepository;
+import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.DetallePedidoRepository;
 import com.helmer.inventario.EstadoDespacho;
 import com.helmer.inventario.EstadoPedidoEntity;
 import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.PedidoEntity;
-import com.helmer.inventario.PedidoRepository;
 import com.helmer.inventario.service.ServiceCustomException;
 import com.helmer.inventario.usecase.despacho.HistorialDespachoRegistrador;
 import com.helmer.inventario.usecase.despacho.RegistrarEntregaUseCase;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.validator.despacho.DespachoValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,27 +22,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RegistrarEntregaUseCaseImpl implements RegistrarEntregaUseCase {
 
-    private static final String ESTADO_PEDIDO_ENTREGADO = "ENTREGADO";
+    private static final String ESTADO_DETALLE_ENTREGADO = "ENTREGADO";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RegistrarEntregaUseCaseImpl.class);
 
     private final DespachoRepository despachoRepository;
-    private final PedidoRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
     private final EstadoPedidoRepository estadoPedidoRepository;
     private final DespachoValidator despachoValidator;
     private final HistorialDespachoRegistrador historialDespachoRegistrador;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
 
     public RegistrarEntregaUseCaseImpl(
             DespachoRepository despachoRepository,
-            PedidoRepository pedidoRepository,
+            DetallePedidoRepository detallePedidoRepository,
             EstadoPedidoRepository estadoPedidoRepository,
             DespachoValidator despachoValidator,
-            HistorialDespachoRegistrador historialDespachoRegistrador) {
+            HistorialDespachoRegistrador historialDespachoRegistrador,
+            RecalculadorEstadoPedido recalculadorEstadoPedido) {
         this.despachoRepository = despachoRepository;
-        this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
         this.estadoPedidoRepository = estadoPedidoRepository;
         this.despachoValidator = despachoValidator;
         this.historialDespachoRegistrador = historialDespachoRegistrador;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
     }
 
     @Override
@@ -58,14 +63,7 @@ public class RegistrarEntregaUseCaseImpl implements RegistrarEntregaUseCase {
             despacho.setEstado(EstadoDespacho.ENTREGADO);
             despachoRepository.save(despacho);
 
-            PedidoEntity pedido = despacho.getPedido();
-            EstadoPedidoEntity estadoEntregado = estadoPedidoRepository.findByEmpresaIdempresaAndNombreIgnoreCase(
-                            pedido.getEmpresa().getIdempresa(), ESTADO_PEDIDO_ENTREGADO)
-                    .orElseThrow(() -> ServiceCustomException.createTechnicalException(
-                            "No existe el estado de pedido '" + ESTADO_PEDIDO_ENTREGADO + "'. Verifique la siembra de datos en estadopedido"
-                    ));
-            pedido.setEstadoPedido(estadoEntregado);
-            pedidoRepository.save(pedido);
+            marcarLineasEntregadas(despacho.getPedido());
 
             historialDespachoRegistrador.registrar(despacho, estadoAnterior, usuario, "Entrega confirmada");
 
@@ -76,5 +74,18 @@ public class RegistrarEntregaUseCaseImpl implements RegistrarEntregaUseCase {
             LOGGER.error("Error inesperado registrando la entrega del despacho {}", idespacho, exception);
             throw ServiceCustomException.createTechnicalException(exception, "No se logró registrar la entrega. Por favor intente nuevamente");
         }
+    }
+
+    private void marcarLineasEntregadas(PedidoEntity pedido) {
+        EstadoPedidoEntity estadoEntregado = estadoPedidoRepository.findByEmpresaIdempresaAndNombreIgnoreCase(
+                        pedido.getEmpresa().getIdempresa(), ESTADO_DETALLE_ENTREGADO)
+                .orElseThrow(() -> ServiceCustomException.createTechnicalException(
+                        "No existe el estado de pedido '" + ESTADO_DETALLE_ENTREGADO + "'. Verifique la siembra de datos en estadopedido"
+                ));
+        for (DetallePedidoEntity detalle : pedido.getDetalles()) {
+            detalle.setEstadoDetallePedido(estadoEntregado);
+            detallePedidoRepository.save(detalle);
+        }
+        recalculadorEstadoPedido.recalcular(pedido);
     }
 }

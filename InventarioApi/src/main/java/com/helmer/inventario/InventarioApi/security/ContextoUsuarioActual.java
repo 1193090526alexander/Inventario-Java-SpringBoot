@@ -188,7 +188,9 @@ public class ContextoUsuarioActual {
      */
     public boolean puedeAccederAFincaDelPedido(String idpedido) {
         return pedidoRepository.findById(idpedido)
-                .map(pedido -> puedeAccederAFinca(pedido.getCliente().getIdcliente()))
+                // Una reserva interna (sin cliente, a cargo de un empleado) no
+                // pertenece a ninguna finca: nunca es accesible por esta vía.
+                .map(pedido -> pedido.getCliente() != null && puedeAccederAFinca(pedido.getCliente().getIdcliente()))
                 .orElse(true);
     }
 

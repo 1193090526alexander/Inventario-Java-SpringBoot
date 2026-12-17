@@ -1,6 +1,6 @@
 package com.helmer.inventario;
 
-import jakarta.validation.constraints.NotBlank;
+import  jakarta.validation.constraints.NotBlank;
 
 import java.util.UUID;
 

@@ -60,6 +60,7 @@ public class PedidoEntityMapper implements GenericEntityMapper<PedidoDomain, Ped
         return PedidoDomain.builder()
                 .idpedido(entity.getIdpedido())
                 .idcliente(entity.getCliente() != null ? entity.getCliente().getIdcliente() : null)
+                .idempleado(entity.getIdempleado())
                 .fechasolicitud(entity.getFechasolicitud())
                 .sede(sedeDomain)
                 .fechaenvio(entity.getFechaenvio())

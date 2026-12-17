@@ -16,7 +16,7 @@ services:
       # commiteado) en cualquier entorno compartido.
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     ports:
-      - "8081:8080"
+      - "8083:8080"
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
       # Sin este volumen, los usuarios de finca creados en runtime (vía

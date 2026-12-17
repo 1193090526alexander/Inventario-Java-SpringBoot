@@ -271,3 +271,125 @@ export function IconInfoCircle(props: IconProps) {
     </svg>
   );
 }
+
+/* ---------------------------------------------------------------------
+ * Íconos del dominio (laboratorio de bioinsumos). Misma retícula 24px y
+ * trazo 1.75 que el resto, más una firma propia: cada uno lleva un único
+ * "punto de colonia" relleno (<Colonia />) — la colonia en la placa, la
+ * burbuja en el biorreactor, la muestra bajo el microscopio. Va en
+ * currentColor, así que en el menú activo toma el color de marca junto
+ * con el trazo.
+ * ------------------------------------------------------------------- */
+
+function Colonia({ cx, cy, r = 1.6 }: { cx: number; cy: number; r?: number }) {
+  return <circle cx={cx} cy={cy} r={r} fill="currentColor" stroke="none" />;
+}
+
+/** Cepas: placa de Petri vista desde arriba, con su borde y colonias. */
+export function IconPetri(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M6.2 9.4a6.3 6.3 0 0 1 3.2-3.2" opacity="0.55" />
+      <Colonia cx={13.6} cy={13.2} r={2} />
+      <circle cx="9.2" cy="14.8" r="0.9" />
+      <circle cx="15.4" cy="8.9" r="0.9" />
+    </svg>
+  );
+}
+
+/** Especies: bacilo (célula en forma de bastón) con su flagelo. */
+export function IconBacilo(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.2" y="8.2" width="12" height="7.6" rx="3.8" transform="rotate(-24 10.2 12)" />
+      <path d="M16.3 8.1c1.4-.9 2.2-2.4 3.5-2.4" />
+      <Colonia cx={9.4} cy={12.4} r={1.5} />
+    </svg>
+  );
+}
+
+/** Producción: biorreactor — tanque con domo, nivel de cultivo y burbuja. */
+export function IconBiorreactor(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 2.8v2" />
+      <path d="M7 8a5 3.2 0 0 1 10 0v9.2a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z" />
+      <path d="M7 12.6c1.7.9 3.3.9 5 0s3.3-.9 5 0" />
+      <path d="M9.5 19.2v2M14.5 19.2v2" />
+      <Colonia cx={12.4} cy={16.2} r={1.4} />
+    </svg>
+  );
+}
+
+/** Calidad: microscopio con la muestra en la platina. */
+export function IconMicroscopio(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m9.3 3.6 3.4 2-3.6 6.2-3.4-2Z" />
+      <path d="M11 13.4h6M13.5 8.6a5.4 5.4 0 0 1 1.9 9.8" />
+      <path d="M5 20.4h14M8.5 20.4v-2.6h5" />
+      <Colonia cx={9.4} cy={14.9} r={1.3} />
+    </svg>
+  );
+}
+
+/** Kardex: gradilla con tres viales a distinto nivel (el inventario). */
+export function IconViales(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6.5 4v12.5a1.5 1.5 0 0 0 3 0V4M10.5 4v12.5a1.5 1.5 0 0 0 3 0V4M14.5 4v12.5a1.5 1.5 0 0 0 3 0V4" />
+      <path d="M4 4h16M3.5 20.5h17" />
+      <path d="M6.5 12h3M14.5 9h3" opacity="0.55" />
+      <Colonia cx={12} cy={15.6} r={1.2} />
+    </svg>
+  );
+}
+
+/** Clientes: finca — casa con surcos de cultivo delante. */
+export function IconFinca(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 11.2 10 6l6 5.2V15H4Z" />
+      <path d="M8.4 15v-3h3.2v3" />
+      <path d="M2.5 18h19M5 21h14" opacity="0.6" />
+      <Colonia cx={18.6} cy={8.4} r={1.6} />
+    </svg>
+  );
+}
+
+/** Pedidos: caja de envío con etiqueta de gota (producto líquido). */
+export function IconCajaPedido(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 7.6 12 4l8 3.6v8.8L12 20l-8-3.6Z" />
+      <path d="M4 7.6 12 11l8-3.4M12 11v9" />
+      <Colonia cx={16.2} cy={13.4} r={1.4} />
+    </svg>
+  );
+}
+
+/** Demanda: frasco de cultivo con nivel bajo y flecha de pedido pendiente. */
+export function IconDemandaFrasco(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M8.5 3.5h5M9.4 3.5v4.2L5.6 16.4A2.6 2.6 0 0 0 8 20h6a2.6 2.6 0 0 0 2.4-3.6L12.6 7.7V3.5" />
+      <path d="M7 14.6h8" opacity="0.55" />
+      <path d="M19 12V5.5M16.8 7.7 19 5.5l2.2 2.2" />
+      <Colonia cx={10.8} cy={17.2} r={1.3} />
+    </svg>
+  );
+}
+
+/** Despachos: camión cisterna (los bioinsumos viajan en litros). */
+export function IconCisterna(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="2.5" y="8" width="11.5" height="7.5" rx="3.75" />
+      <path d="M14 10.5h3.6l3 3.2v1.8H14" />
+      <circle cx="6.5" cy="17.8" r="1.7" />
+      <circle cx="17.2" cy="17.8" r="1.7" />
+      <Colonia cx={8.2} cy={11.75} r={1.4} />
+    </svg>
+  );
+}

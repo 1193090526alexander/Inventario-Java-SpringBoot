@@ -54,19 +54,55 @@ public class PedidoValidator {
 
     public void validarCrear(PedidoDomain domain) {
         validarDominio(domain);
-        validarCliente(domain.getIdcliente());
-        validarSede(domain.getSede(), domain.getIdcliente());
+        UUID idempresa = validarClienteOEmpleado(domain);
+        if (domain.getIdcliente() != null) {
+            validarSede(domain.getSede(), domain.getIdcliente());
+        }
         validarFechaEnvio(domain.getFechaenvio());
-        validarDetalles(domain.getDetalles(), domain.getIdcliente());
+        validarDetalles(domain.getDetalles(), domain.getIdcliente(), idempresa);
     }
 
-    /** Estos dos estados no se pueden asignar a mano desde el cambio de
-     * estado genérico: ENVIADO lo define el módulo de Despachos al asignar
-     * transporte, y ENTREGADO lo confirma el propio cliente desde su pedido
-     * (ver ConfirmarRecibidoUseCase) — permitir aquí un salto manual dejaría
-     * que un ADMIN marque "entregado" sin que el cliente realmente lo haya
-     * confirmado. */
-    private static final java.util.Set<String> ESTADOS_NO_MANUALES = java.util.Set.of("ENVIADO", "ENTREGADO");
+    /**
+     * Un pedido es EXACTAMENTE una de dos cosas: un pedido de cliente
+     * (idcliente lleno, sede obligatoria) o una reserva interna hecha por un
+     * empleado (idempleado lleno, sin sede ni cliente). Nunca ambos, nunca
+     * ninguno. Devuelve la empresa a la que queda asociado el pedido, para
+     * que el resto de la validación (cepas, litros por lote) no tenga que
+     * volver a resolverla.
+     */
+    private UUID validarClienteOEmpleado(PedidoDomain domain) {
+        boolean tieneCliente = domain.getIdcliente() != null;
+        boolean tieneEmpleado = domain.getIdempleado() != null;
+
+        if (tieneCliente == tieneEmpleado) {
+            throw ServiceCustomException.createBusinessException(
+                    "El pedido llegó con idcliente=" + domain.getIdcliente() + " e idempleado=" + domain.getIdempleado(),
+                    "El pedido debe tener un cliente o un empleado a cargo, pero no ambos ni ninguno"
+            );
+        }
+
+        if (tieneCliente) {
+            validarCliente(domain.getIdcliente());
+            return clienteRepository.findById(domain.getIdcliente())
+                    .map(cliente -> cliente.getEmpresa().getIdempresa())
+                    .orElse(null);
+        }
+
+        if (domain.getIdempresa() == null) {
+            throw ServiceCustomException.createTechnicalException(
+                    "El pedido sin cliente llegó sin idempresa resuelta por el controller"
+            );
+        }
+        return domain.getIdempresa();
+    }
+
+    /** Desde que cada línea (DetallePedido) tiene su propio estado y el del
+     * pedido se calcula solo a partir de ellas (ver RecalculadorEstadoPedido),
+     * el único estado que tiene sentido asignar a mano vía este endpoint
+     * genérico es CANCELADO. Todo lo demás —PENDIENTE, EN_PROCESO,
+     * EN_PRODUCCION, EN_CALIDAD, DISPONIBLE, EN_DESPACHO, ENVIADO,
+     * ENTREGADO— lo calcula el sistema a medida que avanzan las líneas. */
+    private static final String ESTADO_MANUAL_PERMITIDO = "CANCELADO";
 
     public void validarCambioEstado(String idpedido, String nombreEstado) {
         if (idpedido == null || idpedido.isBlank()) {
@@ -81,10 +117,10 @@ public class PedidoValidator {
                     "Debe indicar a qué estado desea mover el pedido"
             );
         }
-        if (ESTADOS_NO_MANUALES.contains(nombreEstado.toUpperCase())) {
+        if (!ESTADO_MANUAL_PERMITIDO.equalsIgnoreCase(nombreEstado)) {
             throw ServiceCustomException.createBusinessException(
                     "Se intentó asignar manualmente el estado '" + nombreEstado + "' al pedido " + idpedido,
-                    "ENVIADO se define desde Despachos al asignar transporte, y ENTREGADO lo confirma el cliente desde su pedido — no se pueden asignar manualmente"
+                    "El estado del pedido se calcula solo a partir del estado de sus líneas — el único cambio manual permitido aquí es cancelar el pedido"
             );
         }
     }
@@ -155,7 +191,7 @@ public class PedidoValidator {
         }
     }
 
-    private void validarDetalles(List<DetallePedidoDomain> detalles, UUID idcliente) {
+    private void validarDetalles(List<DetallePedidoDomain> detalles, UUID idcliente, UUID idempresa) {
         if (detalles == null || detalles.isEmpty()) {
             throw ServiceCustomException.createBusinessException(
                     "El pedido llegó sin ninguna cepa en el detalle",
@@ -165,7 +201,7 @@ public class PedidoValidator {
 
         Set<String> idcepasVistas = new HashSet<>();
         for (DetallePedidoDomain detalle : detalles) {
-            validarDetalle(detalle, idcliente);
+            validarDetalle(detalle, idcliente, idempresa);
             if (!idcepasVistas.add(detalle.getCepa().getIdcepa())) {
                 throw ServiceCustomException.createBusinessException(
                         "La cepa " + detalle.getCepa().getIdcepa() + " está repetida en el mismo pedido",
@@ -175,7 +211,7 @@ public class PedidoValidator {
         }
     }
 
-    private void validarDetalle(DetallePedidoDomain detalle, UUID idcliente) {
+    private void validarDetalle(DetallePedidoDomain detalle, UUID idcliente, UUID idempresa) {
         if (detalle == null
                 || detalle.getCepa() == null
                 || detalle.getCepa().getIdcepa() == null
@@ -193,7 +229,6 @@ public class PedidoValidator {
         }
 
         String idcepa = detalle.getCepa().getIdcepa();
-        UUID idempresa = idcliente == null ? null : clienteRepository.findById(idcliente).map(c -> c.getEmpresa().getIdempresa()).orElse(null);
         if (idempresa == null || !cepaRepository.existsById(new CepaId(idempresa, idcepa))) {
             throw ServiceCustomException.createBusinessException(
                     "No existe una cepa con id: " + idcepa,
@@ -208,7 +243,18 @@ public class PedidoValidator {
         }
 
         int litrosPorLote = litrosPorLoteDe(idempresa);
-        if (detalle.getCantidad() > litrosPorLote) {
+        if (idcliente == null) {
+            // Reserva interna: siempre se toma exactamente el litrosporlote
+            // configurado, no un valor libre ni menor.
+            if (!detalle.getCantidad().equals(litrosPorLote)) {
+                throw ServiceCustomException.createBusinessException(
+                        "La reserva interna de la cepa " + idcepa + " pide " + detalle.getCantidad()
+                                + " pero debe ser exactamente " + litrosPorLote + " litros por lote configurado para la empresa " + idempresa,
+                        "Una reserva interna siempre toma " + litrosPorLote
+                                + " litros (el configurado para tu empresa en Empresa → Configuración), no puede pedir menos ni más"
+                );
+            }
+        } else if (detalle.getCantidad() > litrosPorLote) {
             throw ServiceCustomException.createBusinessException(
                     "La línea de la cepa " + idcepa + " pide " + detalle.getCantidad()
                             + " y supera el tope de " + litrosPorLote + " litros por lote configurado para la empresa " + idempresa,

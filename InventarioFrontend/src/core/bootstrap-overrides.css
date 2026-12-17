@@ -1,114 +1,244 @@
 /*
- * Paleta navy + verde (marca Hexora ERP: "H" en navy oscuro con un
- * degradado verde): acento primario verde con navy como segundo tono
- * oscuro para profundidad, superficies claras con sombras suaves
- * y bordes muy redondeados, al estilo de un dashboard SaaS moderno.
- * Se inyectan sobre las variables de Bootstrap 5.3 en vez de pelear
- * contra sus clases utilitarias, y reutilizan las custom properties de
- * theme.css (--accent*, --navy*, --shadow*, etc.) para que ambos archivos
- * queden sincronizados. La tipografia (Source Serif/IBM Plex) no se toca:
- * la usa tambien el login, que debe quedar intacto.
+ * Dirección "Planta de producción" sobre Bootstrap 5.3: se inyecta en las
+ * variables de Bootstrap en vez de pelear contra sus clases utilitarias, y
+ * reutiliza las custom properties de theme.css (--accent*, --border*,
+ * --shadow*, etc.). El acento es el color de marca de cada empresa
+ * (branding.ts lo cambia en runtime), por eso todo lo que lleva color de marca
+ * lee var(--accent*) y no un hex fijo. Reglas de la dirección:
+ *   - Un solo acento, reservado para la acción principal y el estado.
+ *   - Profundidad = anillo de 1px (--ring / --shadow-sm), nada de sombras
+ *     grandes ni degradados; solo los overlays usan --shadow-lg.
+ *   - Densidad de herramienta: filas de tabla de ~40px, radios de 6–12px.
+ * La tipografía (IBM Plex) la comparte el login, que debe quedar intacto.
  */
 :root {
   --ib-green: var(--accent, #1eae76);
   --ib-green-dark: var(--accent-strong, #178a5e);
   --ib-green-light: var(--accent-light, #4ecf9c);
-  --ib-navy: var(--navy, #1a2744);
+  --ib-navy: var(--navy, #15191d);
 
-  --bs-primary: var(--ib-green);
+  --bs-primary: var(--accent);
   --bs-primary-rgb: 30, 174, 118;
-  --bs-primary-text-emphasis: var(--ib-green-dark);
+  --bs-primary-text-emphasis: var(--accent-strong);
   --bs-primary-bg-subtle: var(--accent-soft, #e4f6ee);
   --bs-primary-border-subtle: var(--accent-border-subtle, #bfeed9);
-  --bs-link-color: var(--ib-green-dark);
+  --bs-link-color: var(--accent-strong);
   --bs-link-color-rgb: 23, 138, 94;
-  --bs-link-hover-color: var(--ib-green);
+  --bs-link-hover-color: var(--accent);
   --bs-link-hover-color-rgb: 30, 174, 118;
 
-  --bs-secondary: var(--ib-navy);
-  --bs-secondary-rgb: 26, 39, 68;
+  --bs-secondary: var(--text-muted);
+  --bs-secondary-rgb: 74, 83, 92;
+  --bs-secondary-color: var(--text-muted);
+  --bs-tertiary-color: var(--text-faint);
 
-  --bs-body-font-family: "IBM Plex Sans", system-ui, sans-serif;
-  --bs-body-font-size: 0.9375rem;
-  --bs-body-color: var(--text, #211f2e);
-  --bs-body-bg: var(--bg, #f6f5fb);
-  --bs-border-radius: 1rem;
-  --bs-border-radius-sm: 0.7rem;
-  --bs-border-radius-lg: 1.35rem;
-  --bs-border-color: var(--border, #e6e4f2);
+  --bs-body-font-family: var(--font-ui);
+  --bs-body-font-size: 0.875rem;
+  --bs-body-line-height: 1.5;
+  --bs-body-color: var(--text, #15191d);
+  --bs-body-bg: var(--bg, #f4f5f6);
+  --bs-emphasis-color: var(--text);
+  --bs-border-color: var(--border-strong);
+  --bs-border-color-translucent: var(--border);
+
+  --bs-border-radius: 0.5rem;
+  --bs-border-radius-sm: 0.375rem;
+  --bs-border-radius-lg: 0.75rem;
+  --bs-border-radius-xl: 0.75rem;
+  --bs-border-radius-xxl: 0.75rem;
+
+  --bs-box-shadow-sm: var(--shadow-sm);
+  --bs-box-shadow: var(--shadow-md);
+  --bs-box-shadow-lg: var(--shadow-lg);
 
   --font-display: "Source Serif 4", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* Fondo ambiental sutil: un par de manchas de gradiente muy suaves, fijas
-   al viewport, para que el lienzo no se sienta plano sin restar legibilidad. */
 body {
   background-color: var(--bg);
-  background-image:
-    radial-gradient(60rem 40rem at 100% -10%, rgba(30, 174, 118, 0.10), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 110%, rgba(26, 39, 68, 0.07), transparent 60%);
-  background-attachment: fixed;
 }
 
+/* Las utilidades de color de Bootstrap leen --bs-primary-rgb, que es fijo:
+   se fuerzan a las variables de marca para que sigan el color de cada
+   empresa en vez de quedarse en el verde por defecto. */
+.text-primary {
+  color: var(--accent-strong) !important;
+}
+
+.bg-primary {
+  background-color: var(--accent) !important;
+}
+
+.bg-primary-subtle {
+  background-color: var(--accent-soft) !important;
+}
+
+.border-primary {
+  border-color: var(--accent) !important;
+}
+
+.bg-white {
+  background-color: var(--surface) !important;
+}
+
+/* ---------------------------------------------------------------------
+ * Botones: jerarquía clara. Primario = relleno con el color de marca (la
+ * única acción que pesa en la vista). Secundario = superficie con anillo.
+ * Peligro/advertencia = texto de color sobre superficie, para no competir
+ * con el primario salvo en su propio contexto.
+ * ------------------------------------------------------------------- */
 .btn {
-  font-weight: 600;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  --bs-btn-font-weight: 600;
+  --bs-btn-font-size: 0.8125rem;
+  --bs-btn-padding-y: 0.5rem;
+  --bs-btn-padding-x: 0.875rem;
+  --bs-btn-border-radius: var(--radius-sm);
+  --bs-btn-focus-box-shadow: var(--shadow-glow);
+  transition: transform 0.12s var(--ease-out), background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn-sm {
+  --bs-btn-font-size: 0.75rem;
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-padding-x: 0.625rem;
 }
 
 .btn-primary {
-  --bs-btn-color: var(--accent-contrast, #fff);
-  --bs-btn-bg: var(--ib-green);
-  --bs-btn-border-color: var(--ib-green);
-  --bs-btn-hover-bg: var(--ib-green-dark);
-  --bs-btn-hover-border-color: var(--ib-green-dark);
-  --bs-btn-active-bg: var(--ib-green-dark);
-  --bs-btn-active-border-color: var(--ib-green-dark);
-  --bs-btn-disabled-bg: var(--ib-green);
-  --bs-btn-disabled-border-color: var(--ib-green);
-  background-image: linear-gradient(135deg, var(--ib-green-light), var(--ib-green) 55%, var(--ib-navy));
-  border: none;
-  box-shadow: 0 4px 14px rgba(30, 174, 118, 0.25);
+  --bs-btn-color: var(--accent-contrast);
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--accent-contrast);
+  --bs-btn-hover-bg: var(--accent-strong);
+  --bs-btn-hover-border-color: var(--accent-strong);
+  --bs-btn-active-color: var(--accent-contrast);
+  --bs-btn-active-bg: var(--accent-strong);
+  --bs-btn-active-border-color: var(--accent-strong);
+  --bs-btn-disabled-color: var(--accent-contrast);
+  --bs-btn-disabled-bg: var(--accent);
+  --bs-btn-disabled-border-color: var(--accent);
 }
 
-.btn-primary:hover:not(:disabled) {
-  box-shadow: var(--shadow-glow, 0 8px 24px rgba(30, 174, 118, 0.28));
-  transform: translateY(-1px);
-}
-
-.btn-primary:active:not(:disabled) {
-  transform: translateY(0);
+.btn-outline-secondary {
+  --bs-btn-color: var(--text);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-border-color: var(--border-strong);
+  --bs-btn-hover-color: var(--text);
+  --bs-btn-hover-bg: var(--surface-alt);
+  --bs-btn-hover-border-color: var(--border-strong);
+  --bs-btn-active-color: var(--text);
+  --bs-btn-active-bg: var(--surface-alt);
+  --bs-btn-active-border-color: var(--border-strong);
+  --bs-btn-disabled-color: var(--text-faint);
+  --bs-btn-disabled-bg: var(--surface);
+  --bs-btn-disabled-border-color: var(--border);
 }
 
 .btn-outline-primary {
-  --bs-btn-color: var(--ib-green-dark);
-  --bs-btn-border-color: var(--ib-green);
-  --bs-btn-hover-bg: var(--ib-green);
-  --bs-btn-hover-border-color: var(--ib-green);
-  --bs-btn-active-bg: var(--ib-green-dark);
-  --bs-btn-active-border-color: var(--ib-green-dark);
+  --bs-btn-color: var(--accent-strong);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-border-color: var(--border-strong);
+  --bs-btn-hover-color: var(--accent-strong);
+  --bs-btn-hover-bg: var(--accent-soft);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-color: var(--accent-strong);
+  --bs-btn-active-bg: var(--accent-soft);
+  --bs-btn-active-border-color: var(--accent);
+}
+
+.btn-danger {
+  --bs-btn-color: var(--critical-text);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-border-color: var(--border-strong);
+  --bs-btn-hover-color: var(--critical-text);
+  --bs-btn-hover-bg: var(--critical-bg);
+  --bs-btn-hover-border-color: var(--critical-text);
+  --bs-btn-active-color: var(--critical-text);
+  --bs-btn-active-bg: var(--critical-bg);
+  --bs-btn-active-border-color: var(--critical-text);
+  --bs-btn-disabled-color: var(--critical-text);
+  --bs-btn-disabled-bg: var(--surface);
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-warning {
+  --bs-btn-color: var(--gold-strong);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-border-color: var(--border-strong);
+  --bs-btn-hover-color: var(--gold-strong);
+  --bs-btn-hover-bg: var(--gold-soft);
+  --bs-btn-hover-border-color: var(--gold);
+  --bs-btn-active-color: var(--gold-strong);
+  --bs-btn-active-bg: var(--gold-soft);
+  --bs-btn-active-border-color: var(--gold);
+  --bs-btn-disabled-color: var(--gold);
+  --bs-btn-disabled-bg: var(--surface);
+  --bs-btn-disabled-border-color: var(--border);
+}
+
+.btn-link {
+  --bs-btn-color: var(--text-muted);
+  --bs-btn-hover-color: var(--text);
+  --bs-btn-active-color: var(--text);
+}
+
+/* ---------------------------------------------------------------------
+ * Formularios: los campos son "huecos" que reciben contenido; anillo de
+ * foco con el color de marca.
+ * ------------------------------------------------------------------- */
+.form-control,
+.form-select {
+  border-radius: var(--radius-sm);
+  border-color: var(--border-strong);
+  background-color: var(--surface);
+  font-size: 0.875rem;
+  padding-block: 0.45rem;
 }
 
 .form-control:focus,
 .form-select:focus,
 .form-check-input:focus {
-  border-color: var(--ib-green-light);
-  box-shadow: 0 0 0 0.2rem rgba(30, 174, 118, 0.18);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-glow);
 }
 
 .form-check-input:checked {
-  background-color: var(--ib-green);
-  border-color: var(--ib-green);
+  background-color: var(--accent);
+  border-color: var(--accent);
 }
 
+.form-label {
+  font-size: 0.75rem;
+  color: var(--text-muted) !important;
+}
+
+/* ---------------------------------------------------------------------
+ * Tipografía
+ * ------------------------------------------------------------------- */
 h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-body);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-wrap: balance;
+}
+
+.h2,
+h1.h2 {
+  font-size: 1.375rem;
+}
+
+.h5 {
+  font-size: 1rem;
 }
 
 .font-display {
@@ -122,42 +252,58 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Etiqueta técnica: mayúsculas en mono, para encabezados de tabla, rótulos
+   de KPI y grupos del menú. */
+.label-tecnica {
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* ---------------------------------------------------------------------
+ * Tablas: densas, sobre superficie blanca con anillo de 1px. El hover es
+ * un gris muy leve, no el color de marca: el acento queda para el estado.
+ * ------------------------------------------------------------------- */
 .table {
-  --bs-table-hover-bg: var(--bs-primary-bg-subtle);
-  --bs-table-hover-color: var(--ib-green-dark);
+  --bs-table-bg: var(--surface);
+  --bs-table-color: var(--text);
+  --bs-table-hover-bg: var(--surface-alt);
+  --bs-table-hover-color: var(--text);
+  --bs-table-border-color: var(--border);
 }
 
 .table thead th {
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-muted, #66647a);
-  font-weight: 600;
+  color: var(--text-faint);
   border-bottom-width: 1px;
-  background: var(--surface-alt, #f1f0f9);
+  background: var(--surface-alt);
+  white-space: nowrap;
 }
 
-/* Tablas: tarjeta redondeada propia, sin líneas verticales, filas con
-   aire de sobra y una separación horizontal muy suave entre ellas. */
 .table-card {
-  border: 1px solid var(--border, #e6e4f2);
-  border-radius: var(--bs-border-radius-lg);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  background: var(--surface);
   overflow: hidden;
   margin: 0;
 }
 
-.app-table {
-  --bs-table-border-color: var(--border, #e6e4f2);
-}
-
 .app-table th,
 .app-table td {
-  padding: 0.9rem 1.1rem;
-  border-color: var(--border, #e6e4f2);
+  padding: 0.6rem 0.875rem;
+  border-color: var(--border);
 }
 
 .app-table thead th {
-  border-bottom-width: 1px;
+  padding-block: 0.55rem;
 }
 
 .app-table tbody tr:last-child td {
@@ -168,50 +314,267 @@ h4 {
   transition: background-color 0.12s ease;
 }
 
+/* ---------------------------------------------------------------------
+ * Tarjetas: superficie con anillo, sin sombra grande.
+ * ------------------------------------------------------------------- */
 .card {
-  border-radius: var(--bs-border-radius-lg);
-  box-shadow: var(--shadow-md, 0 10px 28px rgba(41, 33, 90, 0.09));
-  transition: box-shadow 0.2s ease;
+  --bs-card-bg: var(--surface);
+  --bs-card-border-radius: var(--radius-md);
+  --bs-card-inner-border-radius: calc(var(--radius-md) - 1px);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm) !important;
 }
 
-/* Sidebar: pill activo con degradado verde, hover en verde muy claro */
+/* ---------------------------------------------------------------------
+ * Menú lateral: el ítem activo "se levanta" como superficie blanca con
+ * anillo, y solo su icono toma el color de marca.
+ * ------------------------------------------------------------------- */
 .nav-pills .nav-link {
-  border-radius: var(--bs-border-radius);
+  border-radius: var(--radius-sm);
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.nav-link.active {
-  color: var(--accent-contrast, #ffffff) !important;
-  background-image: linear-gradient(135deg, var(--ib-green-light), var(--ib-green-dark)) !important;
-  box-shadow: 0 4px 14px rgba(30, 174, 118, 0.3);
+.nav-pills .nav-link .nav-icon {
+  color: var(--text-faint);
+  flex: none;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--text) !important;
+  background: var(--surface) !important;
+  background-image: none !important;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.nav-pills .nav-link.active .nav-icon {
+  color: var(--accent);
 }
 
 .nav-pills .nav-link:not(.active):hover {
-  color: var(--ib-green-dark);
-  background-color: var(--bs-primary-bg-subtle);
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
-/* Tarjetas de acceso rapido en la pantalla de inicio */
+/* Tarjetas de acceso rápido en la pantalla de inicio */
 .nav-card {
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .nav-card:hover {
-  background-color: var(--bs-primary-bg-subtle);
-  border-color: var(--bs-primary-border-subtle) !important;
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--border-strong), 0 2px 6px rgba(20, 30, 40, 0.06);
 }
 
-/* Ventanas modales para las acciones de "agregar": vidrio esmerilado y una
-   entrada suave en vez de aparecer de golpe. */
+/* Badges de estado: rectángulos compactos, no píldoras infladas. */
+.badge {
+  --bs-badge-font-size: 0.6875rem;
+  --bs-badge-font-weight: 600;
+  --bs-badge-padding-x: 0.5rem;
+  --bs-badge-padding-y: 0.3rem;
+  letter-spacing: 0.02em;
+}
+
+/* ---------------------------------------------------------------------
+ * Avance de una línea de pedido por su ciclo de vida (ver
+ * features/pedidos/components/EstadoAvance.tsx). Segmentos hechos = marca
+ * atenuada, segmento actual = marca plena con halo, pendientes = hueco.
+ * ------------------------------------------------------------------- */
+.estado-avance {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.estado-avance-pista {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.estado-avance-pista > span {
+  width: 18px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.estado-avance-pista > span.hecho {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+  box-shadow: none;
+}
+
+.estado-avance-pista > span.actual {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.estado-avance-nombre {
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.estado-avance.cancelado .estado-avance-nombre {
+  color: var(--critical-text);
+}
+
+/* ---------------------------------------------------------------------
+ * Gráficos de Kardex (features/demanda/pages/KardexPage.tsx). Marcas
+ * delgadas, 2px de separación entre segmentos, extremos con radio 3px,
+ * texto siempre en tokens de texto (nunca en el color de la serie).
+ * ------------------------------------------------------------------- */
+.kx-hero {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kx-pila {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  position: relative;
+}
+
+.kx-pila.delgada {
+  height: 8px;
+}
+
+.kx-seg {
+  height: 100%;
+  min-width: 3px;
+  border: 0;
+  padding: 0;
+  transition: opacity 0.15s ease;
+}
+
+.kx-seg:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.kx-seg:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.kx-seg:only-child {
+  border-radius: 3px;
+}
+
+.kx-atenuado .kx-seg:not(.kx-foco) {
+  opacity: 0.28;
+}
+
+.kx-leyenda {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px;
+}
+
+.kx-leyenda-item {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.kx-leyenda-item:hover {
+  background: var(--surface-alt);
+}
+
+.kx-leyenda-item[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.kx-leyenda-item:focus-visible,
+.kx-fila:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.kx-muestra {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  align-self: center;
+}
+
+.kx-fila {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) 1fr 64px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.kx-fila:hover,
+.kx-fila[aria-pressed="true"] {
+  background: var(--surface-alt);
+}
+
+.kx-tooltip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  min-width: 170px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.75rem;
+  transform: translate(-50%, calc(-100% - 10px));
+  white-space: nowrap;
+}
+
+/* "Reloj de vencimiento": días que le quedan a un lote en bodega sobre una
+   ventana de 60 días. */
+.kx-reloj {
+  height: 6px;
+  border-radius: 2px;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+
+.kx-reloj > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+/* ---------------------------------------------------------------------
+ * Modales: el único lugar con sombra profunda (están por encima de todo).
+ * ------------------------------------------------------------------- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(24, 20, 46, 0.45);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgba(11, 14, 16, 0.42);
   z-index: 1050;
 }
 
@@ -222,9 +585,10 @@ h4 {
 
 .modal-content {
   border: none;
-  border-radius: var(--bs-border-radius-lg);
-  box-shadow: var(--shadow-lg, 0 24px 56px rgba(41, 33, 90, 0.16));
-  animation: modal-pop 0.16s ease-out;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: modal-pop 0.18s var(--ease-out);
 }
 
 @keyframes modal-pop {
@@ -236,6 +600,17 @@ h4 {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+.dropdown-menu {
+  --bs-dropdown-border-color: transparent;
+  --bs-dropdown-border-radius: var(--radius-md);
+  --bs-dropdown-box-shadow: var(--shadow-lg);
+  --bs-dropdown-font-size: 0.8125rem;
+  --bs-dropdown-link-hover-bg: var(--surface-alt);
+  --bs-dropdown-link-active-bg: var(--accent-soft);
+  --bs-dropdown-link-active-color: var(--accent-strong);
+  box-shadow: var(--shadow-lg);
 }
 
 /* Barra de navegacion lateral: el contenido puede desbordar (muchos grupos

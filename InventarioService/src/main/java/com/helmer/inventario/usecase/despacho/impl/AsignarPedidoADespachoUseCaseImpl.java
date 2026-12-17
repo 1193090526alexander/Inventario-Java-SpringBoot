@@ -4,15 +4,19 @@ import com.helmer.inventario.DespachoEntity;
 import com.helmer.inventario.DespachoRepository;
 import com.helmer.inventario.DetalleDespachoEntity;
 import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.DetallePedidoRepository;
 import com.helmer.inventario.DireccionEnvioEmbeddable;
 import com.helmer.inventario.EstadoDespacho;
 import com.helmer.inventario.EstadoDetalleDespacho;
+import com.helmer.inventario.EstadoPedidoEntity;
+import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.PedidoEntity;
 import com.helmer.inventario.PedidoRepository;
 import com.helmer.inventario.SedeEntity;
 import com.helmer.inventario.service.ServiceCustomException;
 import com.helmer.inventario.usecase.despacho.AsignarPedidoADespachoUseCase;
 import com.helmer.inventario.usecase.despacho.HistorialDespachoRegistrador;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.validator.despacho.DespachoValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,28 +26,39 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Paso 2: agregar el pedido al despacho. Solo pedidos 100% disponibles en
  * Kardex, sin otro despacho activo (ver DespachoValidator). Copia cada línea
- * de DetallePedido a un DetalleDespacho nuevo y pasa el despacho a
- * EN_PREPARACION.
+ * de DetallePedido a un DetalleDespacho nuevo, pasa el despacho a
+ * EN_PREPARACION y cada línea del pedido a EN_DESPACHO.
  */
 @Service
 public class AsignarPedidoADespachoUseCaseImpl implements AsignarPedidoADespachoUseCase {
+
+    private static final String ESTADO_DETALLE_EN_DESPACHO = "EN_DESPACHO";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AsignarPedidoADespachoUseCaseImpl.class);
 
     private final DespachoRepository despachoRepository;
     private final PedidoRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
+    private final EstadoPedidoRepository estadoPedidoRepository;
     private final DespachoValidator despachoValidator;
     private final HistorialDespachoRegistrador historialDespachoRegistrador;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
 
     public AsignarPedidoADespachoUseCaseImpl(
             DespachoRepository despachoRepository,
             PedidoRepository pedidoRepository,
+            DetallePedidoRepository detallePedidoRepository,
+            EstadoPedidoRepository estadoPedidoRepository,
             DespachoValidator despachoValidator,
-            HistorialDespachoRegistrador historialDespachoRegistrador) {
+            HistorialDespachoRegistrador historialDespachoRegistrador,
+            RecalculadorEstadoPedido recalculadorEstadoPedido) {
         this.despachoRepository = despachoRepository;
         this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
+        this.estadoPedidoRepository = estadoPedidoRepository;
         this.despachoValidator = despachoValidator;
         this.historialDespachoRegistrador = historialDespachoRegistrador;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
     }
 
     @Override
@@ -98,6 +113,7 @@ public class AsignarPedidoADespachoUseCaseImpl implements AsignarPedidoADespacho
             despacho.setEstado(EstadoDespacho.EN_PREPARACION);
 
             despachoRepository.save(despacho);
+            marcarLineasEnDespacho(pedido);
             historialDespachoRegistrador.registrar(despacho, estadoAnterior, usuario, "Pedido " + idpedido + " agregado al despacho");
 
             return "Pedido " + idpedido + " agregado al despacho " + idespacho;
@@ -107,6 +123,19 @@ public class AsignarPedidoADespachoUseCaseImpl implements AsignarPedidoADespacho
             LOGGER.error("Error inesperado asignando pedido {} al despacho {}", idpedido, idespacho, exception);
             throw ServiceCustomException.createTechnicalException(exception, "No se logró agregar el pedido al despacho. Por favor intente nuevamente");
         }
+    }
+
+    private void marcarLineasEnDespacho(PedidoEntity pedido) {
+        EstadoPedidoEntity estadoEnDespacho = estadoPedidoRepository
+                .findByEmpresaIdempresaAndNombreIgnoreCase(pedido.getEmpresa().getIdempresa(), ESTADO_DETALLE_EN_DESPACHO)
+                .orElseThrow(() -> ServiceCustomException.createTechnicalException(
+                        "No existe el estado de pedido '" + ESTADO_DETALLE_EN_DESPACHO + "'. Verifique la siembra de datos en estadopedido"
+                ));
+        for (DetallePedidoEntity detalle : pedido.getDetalles()) {
+            detalle.setEstadoDetallePedido(estadoEnDespacho);
+            detallePedidoRepository.save(detalle);
+        }
+        recalculadorEstadoPedido.recalcular(pedido);
     }
 
     /** La dirección de envío del despacho se toma de la sede del pedido — no

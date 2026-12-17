@@ -1,22 +1,29 @@
+/*
+ * Dirección "Planta de producción": neutros fríos tipo acero, densos y
+ * sobrios, para quien opera la app todo el día. El color de marca (--accent*,
+ * configurable por empresa en branding.ts) se reserva para estado y acción
+ * principal; la estructura la ponen el tono de las superficies y anillos de
+ * 1px, no sombras grandes ni degradados.
+ */
 :root {
-  --bg: #f6f5fb;
+  --bg: #f4f5f6;
   --bg-elevated: #ffffff;
   --surface: #ffffff;
-  --surface-alt: #f1f0f9;
-  --border: #e6e4f2;
-  --border-strong: #cfccdf;
-  --text: #211f2e;
-  --text-muted: #66647a;
-  --text-faint: #9391a6;
+  --surface-alt: #eceef0;
+  --border: rgba(20, 30, 40, 0.1);
+  --border-strong: rgba(20, 30, 40, 0.18);
+  --text: #15191d;
+  --text-muted: #4a535c;
+  --text-faint: #808a94;
 
   --accent: #1eae76;
   --accent-strong: #178a5e;
   --accent-soft: #e4f6ee;
   --accent-contrast: #ffffff;
 
-  --navy: #1a2744;
-  --navy-strong: #101a2e;
-  --navy-soft: #e7eaf1;
+  --navy: #15191d;
+  --navy-strong: #0b0e10;
+  --navy-soft: #eceef0;
 
   --gold: #a9761f;
   --gold-strong: #8a5f16;
@@ -34,19 +41,36 @@
   --info-text: #1c5f8a;
   --info-bg: #e0f0fb;
 
-  --shadow-sm: 0 1px 2px rgba(41, 33, 90, 0.06);
-  --shadow-md: 0 10px 28px rgba(41, 33, 90, 0.09);
-  --shadow-lg: 0 24px 56px rgba(41, 33, 90, 0.16);
-  --shadow-glow: 0 8px 24px rgba(91, 79, 214, 0.28);
+  /* Estados del kardex (gráficos de KardexPage). Fijos, NO derivados del
+     color de marca: con la marca verde por defecto, "disponible" y
+     "reservado" se confundían. Paleta validada (dataviz validate_palette,
+     modo claro): todas las pruebas pasan, incluida separación para
+     daltonismo; ámbar queda <3:1 sobre blanco, así que siempre va con
+     etiqueta visible y la tabla de abajo. */
+  --kx-disponible: #2e8b57;
+  --kx-reservado: #c58a12;
+  --kx-despachado: #3a6fd8;
+  --kx-vencido: #c8452f;
 
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
+  /* Profundidad: anillo de 1px + sombra mínima. Solo los overlays (modales,
+     menús desplegables) usan --shadow-lg. */
+  --ring: 0 0 0 1px var(--border);
+  --shadow-sm: 0 0 0 1px var(--border), 0 1px 2px rgba(20, 30, 40, 0.05);
+  --shadow-md: 0 0 0 1px var(--border), 0 2px 6px rgba(20, 30, 40, 0.06);
+  --shadow-lg: 0 0 0 1px var(--border), 0 16px 40px rgba(20, 30, 40, 0.18);
+  --shadow-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 
-  --scrollbar-thumb: #cfccdf;
-  --scrollbar-thumb-hover: #b3aed1;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --scrollbar-thumb: #c9ced3;
+  --scrollbar-thumb-hover: #a9b0b7;
 
   --font-display: "Source Serif 4", Georgia, serif;
+  /* --font-ui = fuente de la app (Archivo). --font-body sigue siendo IBM Plex
+     Sans porque el login (congelado) la referencia directamente. */
+  --font-ui: "Archivo", "IBM Plex Sans", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
@@ -54,24 +78,24 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #16142a;
-  --bg-elevated: #1d1a35;
-  --surface: #201d3a;
-  --surface-alt: #272341;
-  --border: #362f57;
-  --border-strong: #473e6e;
-  --text: #ecebf5;
-  --text-muted: #aba8c4;
-  --text-faint: #8683a3;
+  --bg: #111417;
+  --bg-elevated: #171b1f;
+  --surface: #191d21;
+  --surface-alt: #20252a;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #e9ecef;
+  --text-muted: #a3acb5;
+  --text-faint: #7c868f;
 
   --accent: #34d399;
   --accent-strong: #5eead4;
   --accent-soft: #103826;
   --accent-contrast: #06281a;
 
-  --navy: #1a2744;
-  --navy-strong: #101a2e;
-  --navy-soft: #24304f;
+  --navy: #e9ecef;
+  --navy-strong: #ffffff;
+  --navy-soft: #20252a;
 
   --gold: #e0b563;
   --gold-strong: #f0cd8c;
@@ -89,64 +113,22 @@
   --info-text: #7cc4f0;
   --info-bg: #12293a;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 8px 28px rgba(52, 211, 153, 0.35);
+  --kx-disponible: #38a46a;
+  --kx-reservado: #cb9322;
+  --kx-despachado: #5b8ae6;
+  --kx-vencido: #dc5e47;
 
-  --scrollbar-thumb: #473e6e;
-  --scrollbar-thumb-hover: #574c86;
+  /* En oscuro las sombras no se leen: solo anillos. */
+  --ring: 0 0 0 1px var(--border);
+  --shadow-sm: 0 0 0 1px var(--border);
+  --shadow-md: 0 0 0 1px var(--border);
+  --shadow-lg: 0 0 0 1px var(--border-strong), 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+
+  --scrollbar-thumb: #343a40;
+  --scrollbar-thumb-hover: #4a5157;
 
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #17152a;
-    --bg-elevated: #1d1a35;
-    --surface: #1d1a35;
-    --surface-alt: #262240;
-    --border: #322c4e;
-    --border-strong: #453d68;
-    --text: #edecf5;
-    --text-muted: #a7a4c0;
-    --text-faint: #83809d;
-
-    --accent: #34d399;
-    --accent-strong: #5eead4;
-    --accent-soft: #103826;
-    --accent-contrast: #06281a;
-
-    --navy: #1a2744;
-    --navy-strong: #101a2e;
-    --navy-soft: #24304f;
-
-    --gold: #e0b563;
-    --gold-strong: #f0cd8c;
-    --gold-soft: #3a2c10;
-    --gold-contrast: #2a1c04;
-
-    --success-text: #6fe0a0;
-    --success-bg: #163826;
-    --warning-text: #f0b95c;
-    --warning-bg: #3a2c10;
-    --danger-text: #f0a17e;
-    --danger-bg: #3a2318;
-    --critical-text: #f29d9d;
-    --critical-bg: #3a1a1a;
-    --info-text: #7cc4f0;
-    --info-bg: #12293a;
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 8px 28px rgba(52, 211, 153, 0.35);
-
-    --scrollbar-thumb: #473e6e;
-    --scrollbar-thumb-hover: #574c86;
-
-    color-scheme: dark;
-  }
 }
 
 * {
@@ -163,9 +145,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.55;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -173,11 +155,11 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-body);
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   text-wrap: balance;
-  line-height: 1.18;
+  line-height: 1.2;
   margin: 0;
   color: var(--text);
 }

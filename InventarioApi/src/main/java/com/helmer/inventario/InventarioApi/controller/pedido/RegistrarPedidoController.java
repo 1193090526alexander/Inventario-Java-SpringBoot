@@ -35,6 +35,15 @@ public class RegistrarPedidoController {
             // Un CLIENTE nunca puede pedir a nombre de otra finca: se ignora
             // cualquier idcliente que envíe y se fuerza al de su propio token.
             dto.setIdcliente(contextoUsuarioActual.idclienteEfectivo(dto.getIdcliente()));
+            // Un CLIENTE tampoco puede crear una reserva interna (sin cliente,
+            // a cargo de un empleado): ese campo es exclusivo de ADMIN/USUARIO.
+            if (contextoUsuarioActual.esCliente()) {
+                dto.setIdempleado(null);
+            }
+            // idempresa nunca lo envía el llamador: siempre la resuelve el
+            // servidor a partir del token, igual que idcliente arriba — la
+            // usa el caso de uso solo cuando el pedido no tiene cliente.
+            dto.setIdempresa(contextoUsuarioActual.idempresaEfectiva());
             String mensaje = facade.execute(dto);
             response.addSuccesMessage(mensaje);
         } catch (final InventoryCustomException exception) {

@@ -76,13 +76,17 @@ export interface DetallePedidoDTO {
   iddetalle?: string;
   cepa: CepaDTO;
   cantidad: number;
+  estadoDetallePedido?: EstadoPedidoDTO;
 }
 
 export interface PedidoDTO {
   idpedido: string;
-  idcliente: string;
+  // Nulo cuando el pedido es una reserva interna (sin cliente, a cargo de un
+  // empleado vía idempleado) en vez de un pedido de cliente.
+  idcliente: string | null;
+  idempleado?: string | null;
   fechasolicitud: string;
-  sede: SedeDTO;
+  sede: SedeDTO | null;
   fechaenvio: string;
   estadoPedido: EstadoPedidoDTO;
   pedidoanticipado: boolean;

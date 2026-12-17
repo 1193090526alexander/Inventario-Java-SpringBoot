@@ -49,3 +49,4 @@ InventarioFrontend/dist/
 ### Entornos / secretos locales ###
 .env
 .env.*
+InventarioApi/src/main/resources/application-local.properties

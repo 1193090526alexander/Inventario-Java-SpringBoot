@@ -2,6 +2,10 @@ package com.helmer.inventario.usecase.calidad.impl;
 
 import com.helmer.inventario.CalidadEntity;
 import com.helmer.inventario.CalidadRepository;
+import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.DetallePedidoRepository;
+import com.helmer.inventario.EstadoPedidoEntity;
+import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.EstadoProduccionEntity;
 import com.helmer.inventario.EstadoProduccionRepository;
 import com.helmer.inventario.KardexEntity;
@@ -15,6 +19,7 @@ import com.helmer.inventario.domain.EvaluarCalidadComando;
 import com.helmer.inventario.repository.RepositoryCustomException;
 import com.helmer.inventario.service.ServiceCustomException;
 import com.helmer.inventario.usecase.calidad.EvaluarCalidadUseCase;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.validator.calidad.CalidadValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Evalúa el análisis de calidad pendiente de una producción:
@@ -43,6 +50,8 @@ public class EvaluarCalidadUseCaseImpl implements EvaluarCalidadUseCase {
     private static final String ESTADO_SIN_INICIAR = "SIN_INICIAR";
     private static final String PREFIJO_OP = "OP-";
     private static final int LONGITUD_CONSECUTIVO_OP = 6;
+    private static final String ESTADO_DETALLE_DISPONIBLE = "DISPONIBLE";
+    private static final String ESTADO_DETALLE_EN_PRODUCCION = "EN_PRODUCCION";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EvaluarCalidadUseCaseImpl.class);
 
@@ -50,6 +59,9 @@ public class EvaluarCalidadUseCaseImpl implements EvaluarCalidadUseCase {
     private final ProduccionRepository produccionRepository;
     private final EstadoProduccionRepository estadoProduccionRepository;
     private final KardexRepository kardexRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
+    private final EstadoPedidoRepository estadoPedidoRepository;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
     private final CalidadValidator calidadValidator;
 
     public EvaluarCalidadUseCaseImpl(
@@ -57,11 +69,17 @@ public class EvaluarCalidadUseCaseImpl implements EvaluarCalidadUseCase {
             ProduccionRepository produccionRepository,
             EstadoProduccionRepository estadoProduccionRepository,
             KardexRepository kardexRepository,
+            DetallePedidoRepository detallePedidoRepository,
+            EstadoPedidoRepository estadoPedidoRepository,
+            RecalculadorEstadoPedido recalculadorEstadoPedido,
             CalidadValidator calidadValidator) {
         this.calidadRepository = calidadRepository;
         this.produccionRepository = produccionRepository;
         this.estadoProduccionRepository = estadoProduccionRepository;
         this.kardexRepository = kardexRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
+        this.estadoPedidoRepository = estadoPedidoRepository;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
         this.calidadValidator = calidadValidator;
     }
 
@@ -96,10 +114,16 @@ public class EvaluarCalidadUseCaseImpl implements EvaluarCalidadUseCase {
                 produccion.setFechavencimiento(fechavencimiento);
                 generarKardexDeLaProduccion(produccion);
                 produccionRepository.save(produccion);
+                marcarLineas(produccion, ESTADO_DETALLE_DISPONIBLE);
                 return "Lote aceptado: se generó el inventario disponible/reservado";
             }
 
             String nuevoIdop = crearProduccionParaRedo(produccion);
+            // Las líneas siguen enganchadas (ahora a la producción nueva, ver
+            // crearProduccionParaRedo) y van a seguir avanzando con ella, así
+            // que vuelven a EN_CALIDAD -> EN_PRODUCCION en vez de caer a
+            // PENDIENTE (que las devolvería a la demanda sin producción).
+            marcarLineas(produccion, ESTADO_DETALLE_EN_PRODUCCION);
             return "Lote rechazado: se creó la producción " + nuevoIdop + " para repetir el proceso";
         } catch (ServiceCustomException exception) {
             throw exception;
@@ -170,5 +194,25 @@ public class EvaluarCalidadUseCaseImpl implements EvaluarCalidadUseCase {
                 .max()
                 .orElse(0) + 1;
         return PREFIJO_OP + String.format("%0" + LONGITUD_CONSECUTIVO_OP + "d", siguienteConsecutivo);
+    }
+
+    private void marcarLineas(ProduccionEntity produccion, String nombreEstado) {
+        EstadoPedidoEntity estado = estadoPedidoRepository
+                .findByEmpresaIdempresaAndNombreIgnoreCase(produccion.getEmpresa().getIdempresa(), nombreEstado)
+                .orElseThrow(() -> ServiceCustomException.createTechnicalException(
+                        "No existe el estado de pedido '" + nombreEstado + "'. Verifique la siembra de datos en estadopedido"
+                ));
+
+        Map<String, com.helmer.inventario.PedidoEntity> pedidosTocados = new LinkedHashMap<>();
+        for (ProduccionDetalleEntity detalleProduccion : produccion.getDetalles()) {
+            DetallePedidoEntity detalle = detalleProduccion.getDetalle();
+            if (detalle == null) {
+                continue; // relleno sin pedido asociado
+            }
+            detalle.setEstadoDetallePedido(estado);
+            detallePedidoRepository.save(detalle);
+            pedidosTocados.putIfAbsent(detalle.getPedido().getIdpedido(), detalle.getPedido());
+        }
+        pedidosTocados.values().forEach(recalculadorEstadoPedido::recalcular);
     }
 }

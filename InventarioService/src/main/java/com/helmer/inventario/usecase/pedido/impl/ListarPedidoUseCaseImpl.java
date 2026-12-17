@@ -52,7 +52,7 @@ public class ListarPedidoUseCaseImpl implements ListarPedidoUseCase {
     }
 
     private boolean coincideIdCliente(PedidoEntity pedido, UUID idcliente) {
-        return idcliente == null || idcliente.equals(pedido.getCliente().getIdcliente());
+        return idcliente == null || (pedido.getCliente() != null && idcliente.equals(pedido.getCliente().getIdcliente()));
     }
 
     private boolean coincideIdPedido(PedidoEntity pedido, String idpedido) {

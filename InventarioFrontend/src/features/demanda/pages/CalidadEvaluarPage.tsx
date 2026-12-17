@@ -10,6 +10,7 @@ import { LoadingScreen } from "../../../core/ui/LoadingScreen";
 import { useToast } from "../../../core/ui/ToastProvider";
 import { produccionApi } from "../api/produccionApi";
 import type { ProduccionDTO } from "../../../core/api/types";
+import { formatearCientifica } from "../../../core/utils/notacionCientifica";
 
 function calidadPendiente(produccion: ProduccionDTO) {
   return produccion.calidades.find((c) => c.resultado === null) ?? null;
@@ -121,11 +122,11 @@ function EvaluarModal({
             </span>
             <span>
               <span className="text-secondary">Esporas/ml: </span>
-              <span className="mono">{pendiente.esporasml}</span>
+              <span className="mono">{formatearCientifica(pendiente.esporasml)}</span>
             </span>
             <span>
               <span className="text-secondary">UFC/ml: </span>
-              <span className="mono">{pendiente.ufcml}</span>
+              <span className="mono">{formatearCientifica(pendiente.ufcml)}</span>
             </span>
             <span>
               <span className="text-secondary">Dilución: </span>

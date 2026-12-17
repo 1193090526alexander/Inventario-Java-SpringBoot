@@ -24,6 +24,10 @@ const TONE_BY_ESTADO: Record<string, "warning" | "accent" | "success" | "critica
   CANCELADA: "critical",
 };
 
+const ESTADOS_PRODUCCION = ["SIN_INICIAR", "EN_PROCESO", "TERMINADA", "CANCELADA"] as const;
+
+const FILTROS_VACIOS = { estado: "", idcepa: "", idprofesional: "" };
+
 export function ProduccionPage() {
   const { notifySuccess, notifyError } = useToast();
   const [producciones, setProducciones] = useState<ProduccionDTO[] | null>(null);
@@ -33,6 +37,7 @@ export function ProduccionPage() {
   const [expandida, setExpandida] = useState<string | null>(null);
   const [seleccionIniciar, setSeleccionIniciar] = useState<ProduccionDTO | null>(null);
   const [seleccionFinalizar, setSeleccionFinalizar] = useState<ProduccionDTO | null>(null);
+  const [filtros, setFiltros] = useState(FILTROS_VACIOS);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -66,6 +71,47 @@ export function ProduccionPage() {
     return (idprofesional: string) => mapa.get(idprofesional) ?? idprofesional.slice(0, 8);
   }, [profesionales]);
 
+  // Cepas presentes en las órdenes cargadas, con su especie, para poblar el filtro.
+  const cepasDisponibles = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const p of producciones ?? []) {
+      if (!mapa.has(p.cepa.idcepa)) {
+        mapa.set(p.cepa.idcepa, p.cepa.especie?.nombre ?? "");
+      }
+    }
+    return [...mapa.entries()]
+      .map(([idcepa, especie]) => ({ idcepa, especie }))
+      .sort((a, b) => a.idcepa.localeCompare(b.idcepa));
+  }, [producciones]);
+
+  // Profesionales que de verdad tienen alguna orden asignada (evita listar el catálogo completo si nadie los usa aún).
+  const profesionalesConOrdenes = useMemo(() => {
+    const ids = new Set((producciones ?? []).map((p) => p.idprofesional));
+    return profesionales.filter((prof) => ids.has(prof.id));
+  }, [producciones, profesionales]);
+
+  // Se ordena por fecha de ingreso a producción, la más reciente primero,
+  // para que "la última que entró a producción" quede siempre arriba;
+  // las que aún no han iniciado (sin fecha) quedan al final.
+  const produccionesFiltradas = useMemo(() => {
+    return (producciones ?? [])
+      .filter((p) => !filtros.estado || p.estadoProduccion.nombre === filtros.estado)
+      .filter((p) => !filtros.idcepa || p.cepa.idcepa === filtros.idcepa)
+      .filter((p) => !filtros.idprofesional || p.idprofesional === filtros.idprofesional)
+      .sort((a, b) => {
+        if (!a.fechainicioproceso && !b.fechainicioproceso) return 0;
+        if (!a.fechainicioproceso) return 1;
+        if (!b.fechainicioproceso) return -1;
+        return new Date(b.fechainicioproceso).getTime() - new Date(a.fechainicioproceso).getTime();
+      });
+  }, [producciones, filtros]);
+
+  const hayFiltrosActivos = filtros.estado !== "" || filtros.idcepa !== "" || filtros.idprofesional !== "";
+
+  function handleLimpiarFiltros() {
+    setFiltros(FILTROS_VACIOS);
+  }
+
   async function handleCancelar(idop: string) {
     try {
       const mensaje = await produccionApi.cambiarEstado(idop, "CANCELADA");
@@ -89,12 +135,68 @@ export function ProduccionPage() {
   return (
     <div>
       <PageHeader eyebrow="Producción" title="Producción" subtitle="Órdenes de producción generadas desde la demanda y su avance." />
+
       <Card>
-        <CardHeader title="Órdenes de producción" />
+        <CardHeader title="Filtros" />
+        <div className="row g-3 align-items-end">
+          <div className="col-12 col-sm-6 col-lg-3">
+            <SelectField label="Estado" value={filtros.estado} onChange={(e) => setFiltros((f) => ({ ...f, estado: e.target.value }))}>
+              <option value="">Todos</option>
+              {ESTADOS_PRODUCCION.map((estado) => (
+                <option key={estado} value={estado}>
+                  {estado}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <SelectField label="Cepa" value={filtros.idcepa} onChange={(e) => setFiltros((f) => ({ ...f, idcepa: e.target.value }))}>
+              <option value="">Todas</option>
+              {cepasDisponibles.map((c) => (
+                <option key={c.idcepa} value={c.idcepa}>
+                  {c.idcepa}
+                  {c.especie ? ` — ${c.especie}` : ""}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <SelectField
+              label="Profesional"
+              value={filtros.idprofesional}
+              onChange={(e) => setFiltros((f) => ({ ...f, idprofesional: e.target.value }))}
+            >
+              <option value="">Todos</option>
+              {profesionalesConOrdenes.map((prof) => (
+                <option key={prof.id} value={prof.id}>
+                  {prof.nombreCompleto || prof.correo}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <Button type="button" variant="ghost" onClick={handleLimpiarFiltros} disabled={!hayFiltrosActivos}>
+              Limpiar filtros
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader
+          title="Órdenes de producción"
+          subtitle={
+            producciones
+              ? `${produccionesFiltradas.length} de ${producciones.length} orden${producciones.length === 1 ? "" : "es"}${hayFiltrosActivos ? " (filtradas)" : ""}`
+              : undefined
+          }
+        />
         {cargando ? (
           <LoadingScreen label="Cargando producciones…" />
         ) : !producciones || producciones.length === 0 ? (
           <EmptyState title="No hay producciones" description="Todavía no se ha creado ninguna orden de producción." />
+        ) : produccionesFiltradas.length === 0 ? (
+          <EmptyState title="Sin resultados" description="Ningún lote coincide con los filtros seleccionados." />
         ) : (
           <div className="table-card table-responsive">
             <table className="table table-hover align-middle mb-0 app-table">
@@ -106,12 +208,13 @@ export function ProduccionPage() {
                   <th>Cepa</th>
                   <th>Profesional</th>
                   <th>Método</th>
+                  <th>Fecha ingreso a producción</th>
                   <th>Estado</th>
                   <th style={{ width: 48 }} />
                 </tr>
               </thead>
               <tbody>
-                {producciones.map((p) => {
+                {produccionesFiltradas.map((p) => {
                   const abierta = expandida === p.idop;
                   return (
                     <Fragment key={p.idop}>
@@ -135,6 +238,9 @@ export function ProduccionPage() {
                         <td>{p.cepa.idcepa}</td>
                         <td>{nombreProfesional(p.idprofesional)}</td>
                         <td>{p.metodoProduccion?.nombre ?? "—"}</td>
+                        <td className="mono">
+                          {p.fechainicioproceso ? new Date(p.fechainicioproceso).toLocaleString("es-CO") : "—"}
+                        </td>
                         <td>
                           <Badge tone={TONE_BY_ESTADO[p.estadoProduccion.nombre] ?? "neutral"}>{p.estadoProduccion.nombre}</Badge>
                         </td>
@@ -150,7 +256,7 @@ export function ProduccionPage() {
                       </tr>
                       {abierta ? (
                         <tr>
-                          <td colSpan={8} className="bg-body-tertiary">
+                          <td colSpan={9} className="bg-body-tertiary">
                             <DetalleProduccion produccion={p} nombreFinca={nombreFinca} />
                           </td>
                         </tr>

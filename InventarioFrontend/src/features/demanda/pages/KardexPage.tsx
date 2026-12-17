@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { PageHeader } from "../../../core/ui/PageHeader";
 import { Card, CardHeader } from "../../../core/ui/Card";
 import { Badge } from "../../../core/ui/Badge";
@@ -8,257 +8,353 @@ import { Table, type Column } from "../../../core/ui/Table";
 import { EmptyState } from "../../../core/ui/EmptyState";
 import { LoadingScreen } from "../../../core/ui/LoadingScreen";
 import { useToast } from "../../../core/ui/ToastProvider";
-import { IconCheckCircle, IconLayers, IconTruck, IconAlertCircle } from "../../../core/ui/icons";
 import { clientesApi } from "../../clientes/api/clientesApi";
 import { cepasApi } from "../../cepas/api/cepasApi";
 import { kardexApi } from "../api/kardexApi";
 import type { CepaDTO, ClienteDTO, KardexDTO, TipoKardex } from "../../../core/api/types";
 
-const TONE_BY_TIPO: Record<TipoKardex, "success" | "accent" | "info" | "critical"> = {
+const TONE_BY_TIPO: Record<TipoKardex, "success" | "gold" | "info" | "critical"> = {
   DISPONIBLE: "success",
-  RESERVADO: "accent",
+  RESERVADO: "gold",
   DESPACHADO: "info",
   VENCIDO: "critical",
 };
 
+/** Un color fijo por estado (tokens --kx-* de theme.css), el mismo en los
+ * tres gráficos: el color sigue a la entidad, nunca a su posición. */
 const COLOR_BY_TIPO: Record<TipoKardex, string> = {
-  DISPONIBLE: "var(--success-text)",
-  RESERVADO: "var(--accent)",
-  DESPACHADO: "var(--info-text)",
-  VENCIDO: "var(--critical-text)",
+  DISPONIBLE: "var(--kx-disponible)",
+  RESERVADO: "var(--kx-reservado)",
+  DESPACHADO: "var(--kx-despachado)",
+  VENCIDO: "var(--kx-vencido)",
 };
 
-const BG_BY_TIPO: Record<TipoKardex, string> = {
-  DISPONIBLE: "var(--success-bg)",
-  RESERVADO: "var(--accent-soft)",
-  DESPACHADO: "var(--info-bg)",
-  VENCIDO: "var(--critical-bg)",
-};
-
-const ICON_BY_TIPO: Record<TipoKardex, (props: { size?: number }) => React.JSX.Element> = {
-  DISPONIBLE: IconCheckCircle,
-  RESERVADO: IconLayers,
-  DESPACHADO: IconTruck,
-  VENCIDO: IconAlertCircle,
+const NOMBRE_TIPO: Record<TipoKardex, string> = {
+  DISPONIBLE: "Disponible",
+  RESERVADO: "Reservado",
+  DESPACHADO: "Despachado",
+  VENCIDO: "Vencido",
 };
 
 const TIPOS_KARDEX: TipoKardex[] = ["DISPONIBLE", "RESERVADO", "DESPACHADO", "VENCIDO"];
 
-// Paleta que se recicla por cepa en el gráfico de barras — para que cada
-// barra se distinga de la de al lado en vez de que todas salgan del mismo
-// color (como pasaba antes, todas en var(--accent)).
-const PALETA_CEPAS = [
-  "var(--accent)",
-  "var(--gold)",
-  "var(--info-text)",
-  "var(--critical-text)",
-  "var(--navy)",
-  "var(--success-text)",
-];
-
-const MAX_BARRAS_VISIBLES = 8;
+const MAX_CEPAS_VISIBLES = 8;
+const MAX_LOTES_POR_VENCER = 6;
+/** Ventana del "reloj de vencimiento": un lote con 60 días o más de vida
+ * llena la barra completa. */
+const VENTANA_VENCIMIENTO_DIAS = 60;
 
 const FILTROS_VACIOS = { tipoKardex: "", idcliente: "", idcepa: "" };
 
-interface BarraDatos {
-  label: string;
-  valor: number;
-  color: string;
+type PorTipo = Record<TipoKardex, number>;
+
+const formato = new Intl.NumberFormat("es-CO");
+
+function sumarPorTipo(registros: KardexDTO[]): PorTipo {
+  const acc: PorTipo = { DISPONIBLE: 0, RESERVADO: 0, DESPACHADO: 0, VENCIDO: 0 };
+  for (const k of registros) acc[k.tipoKardex] += k.cantidad;
+  return acc;
 }
 
-/** Cuatro números de un vistazo antes de bajar a los gráficos — cuánto hay
- * de cada estado, con el mismo ícono/tono que ya usa la tabla de abajo para
- * que el color siga significando lo mismo en toda la pantalla. */
-function TarjetaEstado({ tipo, valor, total }: { tipo: TipoKardex; valor: number; total: number }) {
-  const Icono = ICON_BY_TIPO[tipo];
-  const porcentaje = total > 0 ? Math.round((valor / total) * 100) : 0;
-  return (
-    <div className="col-6 col-lg-3">
-      <Card className="h-100 mb-0">
-        <div className="d-flex align-items-start justify-content-between gap-3">
-          <div>
-            <p className="text-secondary small text-uppercase mb-1" style={{ letterSpacing: "0.05em" }}>
-              {tipo.charAt(0) + tipo.slice(1).toLowerCase()}
-            </p>
-            <p className="mono fw-semibold mb-0" style={{ fontSize: "1.75rem", lineHeight: 1 }}>
-              {valor}
-            </p>
-            <p className="text-secondary small mb-0 mt-1">{total > 0 ? `${porcentaje}% del total` : "Sin unidades"}</p>
-          </div>
-          <span
-            className="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-            style={{ width: 42, height: 42, background: BG_BY_TIPO[tipo], color: COLOR_BY_TIPO[tipo] }}
-            aria-hidden="true"
-          >
-            <Icono size={20} />
-          </span>
-        </div>
-      </Card>
+function porcentaje(valor: number, total: number) {
+  return total > 0 ? Math.round((valor / total) * 100) : 0;
+}
+
+/** Tooltip que sigue al mouse dentro del contenedor del gráfico. */
+function useTooltip() {
+  const contenedor = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; contenido: ReactNode } | null>(null);
+  const mostrar = (e: MouseEvent, contenido: ReactNode) => {
+    const rect = contenedor.current?.getBoundingClientRect();
+    if (!rect) return;
+    setTip({ x: e.clientX - rect.left, y: e.clientY - rect.top, contenido });
+  };
+  const ocultar = () => setTip(null);
+  const nodo = tip ? (
+    <div className="kx-tooltip" style={{ left: tip.x, top: tip.y }} role="status">
+      {tip.contenido}
     </div>
+  ) : null;
+  return { contenedor, mostrar, ocultar, nodo };
+}
+
+function DesgloseTooltip({ titulo, porTipo }: { titulo: string; porTipo: PorTipo }) {
+  const total = TIPOS_KARDEX.reduce((acc, t) => acc + porTipo[t], 0);
+  return (
+    <>
+      <div className="mono fw-semibold mb-1">{titulo}</div>
+      {TIPOS_KARDEX.filter((t) => porTipo[t] > 0).map((t) => (
+        <div key={t} className="d-flex align-items-center gap-2">
+          <span className="kx-muestra" style={{ background: COLOR_BY_TIPO[t] }} />
+          <span className="flex-grow-1 text-secondary">{NOMBRE_TIPO[t]}</span>
+          <span className="mono">{formato.format(porTipo[t])}</span>
+        </div>
+      ))}
+      <div className="d-flex justify-content-between mt-1 pt-1" style={{ borderTop: "1px solid var(--border)" }}>
+        <span className="text-secondary">Total</span>
+        <span className="mono fw-semibold">{formato.format(total)}</span>
+      </div>
+    </>
   );
 }
 
-/** Distribución por estado: pocas categorías con significado semántico
- * (disponible/reservado/...), así que un donut + leyenda comunica la
- * proporción del total mejor que barras. Anillo SVG de verdad (en vez del
- * conic-gradient anterior) para que los bordes salgan limpios en cualquier
- * zoom, con transición animada y resalte al pasar el mouse por la leyenda. */
-function DonutChart({ titulo, datos }: { titulo: string; datos: BarraDatos[] }) {
-  const [resaltado, setResaltado] = useState<string | null>(null);
-  const total = datos.reduce((acc, d) => acc + d.valor, 0);
-
-  const radio = 46;
-  const circunferencia = 2 * Math.PI * radio;
-  let acumulado = 0;
-  const segmentos = datos.map((d) => {
-    const porcentaje = total > 0 ? d.valor / total : 0;
-    const largo = porcentaje * circunferencia;
-    const segmento = { ...d, porcentaje: porcentaje * 100, largo, offset: -acumulado };
-    acumulado += largo;
-    return segmento;
-  });
+/** Lo primero que se lee: cuántas unidades hay y cómo se reparten por
+ * estado, en una sola barra al 100% (una barra apilada compara las partes
+ * de un todo mejor que un donut). La leyenda también es el filtro de
+ * estado: pulsar un estado filtra la tabla y atenúa el resto de la barra. */
+function ComposicionInventario({
+  porTipo,
+  lotes,
+  seleccionado,
+  onSeleccionar,
+}: {
+  porTipo: PorTipo;
+  lotes: number;
+  seleccionado: string;
+  onSeleccionar: (tipo: TipoKardex) => void;
+}) {
+  const total = TIPOS_KARDEX.reduce((acc, t) => acc + porTipo[t], 0);
+  const enBodega = porTipo.DISPONIBLE + porTipo.RESERVADO;
+  const { contenedor, mostrar, ocultar, nodo } = useTooltip();
 
   return (
     <Card>
-      <CardHeader title={titulo} subtitle={total > 0 ? `${total} unidades` : undefined} />
+      <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+        <div>
+          <span className="label-tecnica d-block mb-2">Unidades en kardex</span>
+          <span className="kx-hero">{formato.format(total)}</span>
+          <span className="text-secondary ms-2">
+            en {lotes} lote{lotes === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="text-end">
+          <span className="label-tecnica d-block mb-1">En bodega</span>
+          <span className="mono fw-semibold" style={{ fontSize: "1.125rem" }}>
+            {formato.format(enBodega)}
+          </span>
+          <span className="text-secondary small ms-1">disponible + reservado</span>
+        </div>
+      </div>
+
       {total === 0 ? (
-        <p className="text-secondary small mb-0">Sin datos para graficar con los filtros actuales.</p>
+        <p className="text-secondary small mb-0">Sin unidades con los filtros actuales.</p>
       ) : (
-        <div className="d-flex align-items-center gap-4 flex-wrap">
-          <div style={{ width: 148, height: 148, flex: "none", position: "relative" }}>
-            <svg viewBox="0 0 120 120" width={148} height={148} style={{ transform: "rotate(-90deg)" }}>
-              <circle cx="60" cy="60" r={radio} fill="none" stroke="var(--surface-alt)" strokeWidth={16} />
-              {segmentos.map((s) => (
-                <circle
-                  key={s.label}
-                  cx="60"
-                  cy="60"
-                  r={radio}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth={resaltado === s.label ? 19 : 16}
-                  strokeDasharray={`${s.largo} ${circunferencia - s.largo}`}
-                  strokeDashoffset={s.offset}
-                  strokeLinecap={segmentos.length > 1 ? "butt" : "round"}
-                  opacity={resaltado && resaltado !== s.label ? 0.35 : 1}
-                  style={{ transition: "stroke-dasharray 0.6s ease, stroke-width 0.15s ease, opacity 0.15s ease" }}
-                  onMouseEnter={() => setResaltado(s.label)}
-                  onMouseLeave={() => setResaltado(null)}
+        <>
+          <div ref={contenedor} className="position-relative mb-2">
+            <div className={["kx-pila", seleccionado ? "kx-atenuado" : ""].join(" ")}>
+              {TIPOS_KARDEX.filter((t) => porTipo[t] > 0).map((t) => (
+                <span
+                  key={t}
+                  className={["kx-seg", seleccionado === t ? "kx-foco" : ""].join(" ")}
+                  style={{ flexGrow: porTipo[t], background: COLOR_BY_TIPO[t] }}
+                  onMouseMove={(e) =>
+                    mostrar(
+                      e,
+                      <>
+                        <div className="fw-semibold">{NOMBRE_TIPO[t]}</div>
+                        <div>
+                          <span className="mono">{formato.format(porTipo[t])}</span>
+                          <span className="text-secondary"> unidades · {porcentaje(porTipo[t], total)}%</span>
+                        </div>
+                      </>,
+                    )
+                  }
+                  onMouseLeave={ocultar}
                 />
               ))}
-            </svg>
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                borderRadius: "50%",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                pointerEvents: "none",
-              }}
-            >
-              <span className="mono fw-semibold" style={{ fontSize: "1.3rem", lineHeight: 1 }}>
-                {resaltado ? datos.find((d) => d.label === resaltado)?.valor : total}
-              </span>
-              <span
-                className="text-secondary"
-                style={{ fontSize: "0.62rem", letterSpacing: "0.05em", textTransform: "uppercase", marginTop: 3 }}
-              >
-                {resaltado ? resaltado.toLowerCase() : "unidades"}
-              </span>
             </div>
+            {nodo}
           </div>
-          <div className="d-flex flex-column gap-2" style={{ minWidth: 170, flex: "1 1 170px" }}>
-            {segmentos.map((s) => (
-              <div
-                key={s.label}
-                className="d-flex align-items-center gap-2 rounded-2 px-1 py-1"
-                style={{
-                  cursor: "default",
-                  background: resaltado === s.label ? "var(--surface-alt)" : "transparent",
-                  transition: "background 0.15s ease",
-                }}
-                onMouseEnter={() => setResaltado(s.label)}
-                onMouseLeave={() => setResaltado(null)}
+          <div className="kx-leyenda" role="group" aria-label="Filtrar por estado">
+            {TIPOS_KARDEX.map((t) => (
+              <button
+                key={t}
+                type="button"
+                className="kx-leyenda-item"
+                aria-pressed={seleccionado === t}
+                onClick={() => onSeleccionar(t)}
               >
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: s.color, flex: "none" }} />
-                <span className="small flex-grow-1">{s.label}</span>
-                <span className="mono small fw-semibold">{s.valor}</span>
-                <span className="text-secondary small" style={{ width: 42, textAlign: "right" }}>
-                  {s.porcentaje.toFixed(0)}%
+                <span className="kx-muestra" style={{ background: COLOR_BY_TIPO[t] }} />
+                <span className="small fw-medium">{NOMBRE_TIPO[t]}</span>
+                <span className="mono small fw-semibold">{formato.format(porTipo[t])}</span>
+                <span />
+                <span className="text-secondary" style={{ fontSize: "0.75rem" }}>
+                  {porcentaje(porTipo[t], total)}% del total
                 </span>
-              </div>
+              </button>
             ))}
           </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+interface FilaCepa {
+  idcepa: string;
+  especie?: string;
+  porTipo: PorTipo;
+  total: number;
+}
+
+/** Inventario por cepa: barras apiladas por estado, a escala del total de la
+ * cepa más grande (así se compara cantidad entre cepas Y cuánto de cada
+ * una sigue en bodega). Más de {@link MAX_CEPAS_VISIBLES} cepas se agrupan
+ * en "Otras" en vez de inventar colores nuevos. Pulsar una fila filtra. */
+function InventarioPorCepa({
+  filas,
+  seleccionada,
+  onSeleccionar,
+}: {
+  filas: FilaCepa[];
+  seleccionada: string;
+  onSeleccionar: (idcepa: string) => void;
+}) {
+  const { contenedor, mostrar, ocultar, nodo } = useTooltip();
+  const visibles = filas.slice(0, MAX_CEPAS_VISIBLES);
+  const resto = filas.slice(MAX_CEPAS_VISIBLES);
+  const otras: FilaCepa | null = resto.length
+    ? {
+        idcepa: `Otras ${resto.length}`,
+        porTipo: TIPOS_KARDEX.reduce(
+          (acc, t) => ({ ...acc, [t]: resto.reduce((s, f) => s + f.porTipo[t], 0) }),
+          { DISPONIBLE: 0, RESERVADO: 0, DESPACHADO: 0, VENCIDO: 0 } as PorTipo,
+        ),
+        total: resto.reduce((s, f) => s + f.total, 0),
+      }
+    : null;
+  const max = Math.max(1, ...filas.map((f) => f.total), otras?.total ?? 0);
+
+  const barra = (f: FilaCepa) => (
+    <div className="kx-pila delgada" style={{ width: `${(f.total / max) * 100}%` }}>
+      {TIPOS_KARDEX.filter((t) => f.porTipo[t] > 0).map((t) => (
+        <span key={t} className="kx-seg" style={{ flexGrow: f.porTipo[t], background: COLOR_BY_TIPO[t] }} />
+      ))}
+    </div>
+  );
+
+  return (
+    <Card className="h-100">
+      <CardHeader
+        title="Inventario por cepa"
+        subtitle={filas.length ? `${filas.length} cepa${filas.length === 1 ? "" : "s"} · ordenadas por unidades` : undefined}
+      />
+      {filas.length === 0 ? (
+        <p className="text-secondary small mb-0">Sin datos para graficar con los filtros actuales.</p>
+      ) : (
+        <div ref={contenedor} className="position-relative d-flex flex-column" style={{ gap: 2 }}>
+          {visibles.map((f) => (
+            <button
+              key={f.idcepa}
+              type="button"
+              className="kx-fila"
+              aria-pressed={seleccionada === f.idcepa}
+              aria-label={`${f.idcepa}: ${f.total} unidades. Filtrar por esta cepa`}
+              onClick={() => onSeleccionar(f.idcepa)}
+              onMouseMove={(e) => mostrar(e, <DesgloseTooltip titulo={f.idcepa} porTipo={f.porTipo} />)}
+              onMouseLeave={ocultar}
+            >
+              <span className="text-truncate">
+                <span className="mono fw-semibold small">{f.idcepa}</span>
+                {f.especie ? (
+                  <span className="d-block text-secondary fst-italic text-truncate" style={{ fontSize: "0.75rem" }}>
+                    {f.especie}
+                  </span>
+                ) : null}
+              </span>
+              {barra(f)}
+              <span className="mono small fw-semibold text-end">{formato.format(f.total)}</span>
+            </button>
+          ))}
+          {otras ? (
+            <div
+              className="kx-fila"
+              onMouseMove={(e) => mostrar(e, <DesgloseTooltip titulo={otras.idcepa + " cepas"} porTipo={otras.porTipo} />)}
+              onMouseLeave={ocultar}
+            >
+              <span className="small text-secondary">{otras.idcepa} cepas</span>
+              {barra(otras)}
+              <span className="mono small text-secondary text-end">{formato.format(otras.total)}</span>
+            </div>
+          ) : null}
+          {nodo}
         </div>
       )}
     </Card>
   );
 }
 
-/** Distribución por cepa: la lista puede crecer sin límite fijo, así que
- * barras horizontales ordenadas de mayor a menor siguen siendo lo más
- * legible (un donut se satura rápido con muchas categorías). Se recorta a
- * las top {@link MAX_BARRAS_VISIBLES} para que la tarjeta no crezca sin
- * control cuando hay muchas cepas distintas en kardex. */
-function BarChart({ titulo, datos }: { titulo: string; datos: BarraDatos[] }) {
-  const [resaltado, setResaltado] = useState<string | null>(null);
-  const visibles = datos.slice(0, MAX_BARRAS_VISIBLES);
-  const restantes = datos.length - visibles.length;
-  const max = Math.max(1, ...datos.map((d) => d.valor));
-  const total = datos.reduce((acc, d) => acc + d.valor, 0);
+function diasHasta(fecha: string) {
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  const objetivo = new Date(fecha);
+  objetivo.setHours(0, 0, 0, 0);
+  return Math.round((objetivo.getTime() - hoy.getTime()) / 86_400_000);
+}
+
+/** Urgencia de un lote según los días que le quedan: el color va siempre
+ * acompañado del texto ("vence en 5 días"), nunca solo. */
+function urgencia(dias: number) {
+  if (dias < 0) return { color: "var(--critical-text)", texto: `venció hace ${-dias} d` };
+  if (dias === 0) return { color: "var(--critical-text)", texto: "vence hoy" };
+  if (dias <= 7) return { color: "var(--critical-text)", texto: `vence en ${dias} d` };
+  if (dias <= 21) return { color: "var(--warning-text)", texto: `vence en ${dias} d` };
+  return { color: "var(--text-faint)", texto: `vence en ${dias} d` };
+}
+
+/** Los bioinsumos son producto vivo con fecha de vencimiento: los lotes que
+ * siguen en bodega (disponibles o reservados) y vencen antes son los que
+ * hay que despachar primero. Cada fila lleva un "reloj" — cuánta vida le
+ * queda al lote sobre una ventana de {@link VENTANA_VENCIMIENTO_DIAS} días. */
+function ProximosAVencer({ lotes }: { lotes: KardexDTO[] }) {
+  const enBodega = lotes
+    .filter((k) => (k.tipoKardex === "DISPONIBLE" || k.tipoKardex === "RESERVADO") && k.fechavencimiento)
+    .map((k) => ({ k, dias: diasHasta(k.fechavencimiento) }))
+    .sort((a, b) => a.dias - b.dias);
+  const urgentes = enBodega.filter((l) => l.dias <= 7).length;
+
   return (
-    <Card>
+    <Card className="h-100">
       <CardHeader
-        title={titulo}
-        subtitle={total > 0 ? `${total} unidades en ${datos.length} cepa${datos.length === 1 ? "" : "s"}` : undefined}
+        title="Próximos a vencer"
+        subtitle={
+          enBodega.length
+            ? urgentes
+              ? `${urgentes} lote${urgentes === 1 ? "" : "s"} vence${urgentes === 1 ? "" : "n"} en 7 días o menos`
+              : "Ningún lote vence en los próximos 7 días"
+            : undefined
+        }
       />
-      {datos.length === 0 ? (
-        <p className="text-secondary small mb-0">Sin datos para graficar con los filtros actuales.</p>
+      {enBodega.length === 0 ? (
+        <p className="text-secondary small mb-0">No hay lotes en bodega con los filtros actuales.</p>
       ) : (
         <div className="d-flex flex-column gap-3">
-          {visibles.map((d) => (
-            <div
-              key={d.label}
-              className="d-flex flex-column gap-1 rounded-2 px-1 py-1"
-              style={{ background: resaltado === d.label ? "var(--surface-alt)" : "transparent", transition: "background 0.15s ease" }}
-              onMouseEnter={() => setResaltado(d.label)}
-              onMouseLeave={() => setResaltado(null)}
-            >
-              <div className="d-flex align-items-baseline justify-content-between">
-                <span className="mono small fw-semibold">{d.label}</span>
-                <span className="small text-secondary">
-                  <span className="mono fw-semibold text-body">{d.valor}</span>{" "}
-                  <span className="mono">{total > 0 ? ((d.valor / total) * 100).toFixed(0) : 0}%</span> del total
-                </span>
+          {enBodega.slice(0, MAX_LOTES_POR_VENCER).map(({ k, dias }) => {
+            const u = urgencia(dias);
+            const vida = Math.max(0, Math.min(1, dias / VENTANA_VENCIMIENTO_DIAS));
+            return (
+              <div key={k.idkardex} className="d-grid" style={{ gap: 6 }}>
+                <div className="d-flex align-items-baseline gap-2">
+                  <span className="mono small fw-semibold">{k.cepa.idcepa}</span>
+                  <span className="mono text-secondary" style={{ fontSize: "0.75rem" }}>
+                    lote {k.lote}
+                  </span>
+                  <span className="mono small ms-auto">{formato.format(k.cantidad)} u</span>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <div className="kx-reloj flex-grow-1" aria-hidden="true">
+                    <span style={{ width: `${Math.max(vida * 100, dias <= 0 ? 0 : 3)}%`, background: u.color }} />
+                  </div>
+                  <span className="small fw-medium text-end" style={{ color: dias <= 21 ? u.color : "var(--text-muted)", minWidth: 104 }}>
+                    {u.texto}
+                  </span>
+                </div>
               </div>
-              <div
-                style={{
-                  height: 12,
-                  borderRadius: 999,
-                  background: "var(--surface-alt)",
-                  border: "1px solid var(--border)",
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${(d.valor / max) * 100}%`,
-                    height: "100%",
-                    borderRadius: 999,
-                    background: `linear-gradient(90deg, ${d.color}cc, ${d.color})`,
-                    boxShadow: resaltado === d.label ? `0 0 0 1px ${d.color}` : "none",
-                    transition: "width 0.5s ease, box-shadow 0.15s ease",
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-          {restantes > 0 ? (
-            <p className="text-secondary small mb-0 mt-1">
-              +{restantes} cepa{restantes === 1 ? "" : "s"} más con movimientos, no mostradas aquí (top {MAX_BARRAS_VISIBLES}).
+            );
+          })}
+          {enBodega.length > MAX_LOTES_POR_VENCER ? (
+            <p className="text-secondary small mb-0">
+              +{enBodega.length - MAX_LOTES_POR_VENCER} lotes más en bodega, con vencimiento posterior.
             </p>
           ) : null}
         </div>
@@ -302,35 +398,44 @@ export function KardexPage() {
     return (idcliente: string) => mapa.get(idcliente) ?? idcliente.slice(0, 8);
   }, [clientes]);
 
-  const filtrado = (kardex ?? []).filter(
-    (k) =>
-      (!filtros.tipoKardex || k.tipoKardex === filtros.tipoKardex) &&
-      (!filtros.idcliente || k.idcliente === filtros.idcliente) &&
-      (!filtros.idcepa || k.cepa.idcepa === filtros.idcepa),
-  );
+  const todos = kardex ?? [];
+  const coincideCliente = (k: KardexDTO) => !filtros.idcliente || k.idcliente === filtros.idcliente;
+  const coincideCepa = (k: KardexDTO) => !filtros.idcepa || k.cepa.idcepa === filtros.idcepa;
+  const coincideTipo = (k: KardexDTO) => !filtros.tipoKardex || k.tipoKardex === filtros.tipoKardex;
 
-  const datosPorTipo: BarraDatos[] = TIPOS_KARDEX.map((tipo) => ({
-    label: tipo,
-    valor: filtrado.filter((k) => k.tipoKardex === tipo).reduce((acc, k) => acc + k.cantidad, 0),
-    color: COLOR_BY_TIPO[tipo],
-  })).filter((d) => d.valor > 0);
+  const filtrado = todos.filter((k) => coincideCliente(k) && coincideCepa(k) && coincideTipo(k));
 
-  const datosPorCepa: BarraDatos[] = Object.values(
-    filtrado.reduce<Record<string, BarraDatos>>((acc, k) => {
-      const idcepa = k.cepa.idcepa;
-      if (!acc[idcepa]) acc[idcepa] = { label: idcepa, valor: 0, color: PALETA_CEPAS[Object.keys(acc).length % PALETA_CEPAS.length] };
-      acc[idcepa].valor += k.cantidad;
+  // Cada gráfico ignora el filtro que él mismo controla: así, al elegir un
+  // estado o una cepa, el resto sigue visible (atenuado o sin resaltar) y se
+  // puede cambiar de selección sin limpiar primero.
+  const baseComposicion = todos.filter((k) => coincideCliente(k) && coincideCepa(k));
+  const baseCepas = todos.filter((k) => coincideCliente(k) && coincideTipo(k));
+
+  const filasCepa: FilaCepa[] = Object.values(
+    baseCepas.reduce<Record<string, KardexDTO[]>>((acc, k) => {
+      (acc[k.cepa.idcepa] ??= []).push(k);
       return acc;
     }, {}),
-  ).sort((a, b) => b.valor - a.valor);
+  )
+    .map((registros) => {
+      const porTipo = sumarPorTipo(registros);
+      return {
+        idcepa: registros[0].cepa.idcepa,
+        especie: registros[0].cepa.especie?.nombre,
+        porTipo,
+        total: TIPOS_KARDEX.reduce((acc, t) => acc + porTipo[t], 0),
+      };
+    })
+    .sort((a, b) => b.total - a.total);
 
-  const totalFiltrado = filtrado.reduce((acc, k) => acc + k.cantidad, 0);
+  const alternar = (campo: "tipoKardex" | "idcepa", valor: string) =>
+    setFiltros((f) => ({ ...f, [campo]: f[campo] === valor ? "" : valor }));
 
   const columnas: Column<KardexDTO>[] = [
     { header: "Lote", render: (k) => k.lote, mono: true },
     { header: "Cepa", render: (k) => k.cepa.idcepa, mono: true },
     { header: "Cantidad", render: (k) => k.cantidad, mono: true },
-    { header: "Tipo", render: (k) => <Badge tone={TONE_BY_TIPO[k.tipoKardex]}>{k.tipoKardex}</Badge> },
+    { header: "Tipo", render: (k) => <Badge tone={TONE_BY_TIPO[k.tipoKardex]}>{NOMBRE_TIPO[k.tipoKardex]}</Badge> },
     { header: "Pedido", render: (k) => k.idpedido ?? "—", mono: true },
     { header: "Finca", render: (k) => (k.idcliente ? nombreFinca(k.idcliente) : "—") },
     {
@@ -343,87 +448,64 @@ export function KardexPage() {
     },
   ];
 
+  const hayFiltros = Boolean(filtros.tipoKardex || filtros.idcliente || filtros.idcepa);
+
   return (
     <div>
-      <PageHeader eyebrow="Kardex" title="Kardex" subtitle="Ledger de inventario: lotes disponibles, reservados, despachados o vencidos." />
+      <PageHeader eyebrow="Inventario" title="Kardex" subtitle="Lotes disponibles, reservados, despachados o vencidos." />
 
-      <Card>
-        <CardHeader title="Filtros" />
-        <div className="row g-3 align-items-end">
-          <div className="col-12 col-sm-4">
-            <SelectField
-              label="Estado"
-              value={filtros.tipoKardex}
-              onChange={(e) => setFiltros((f) => ({ ...f, tipoKardex: e.target.value }))}
-            >
-              <option value="">Todos</option>
-              {TIPOS_KARDEX.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          <div className="col-12 col-sm-4">
-            <SelectField
-              label="Cliente"
-              value={filtros.idcliente}
-              onChange={(e) => setFiltros((f) => ({ ...f, idcliente: e.target.value }))}
-            >
-              <option value="">Todos</option>
-              {clientes.map((c) => (
-                <option key={c.idcliente} value={c.idcliente}>
-                  {c.finca}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          <div className="col-12 col-sm-3">
-            <SelectField
-              label="Cepa"
-              value={filtros.idcepa}
-              onChange={(e) => setFiltros((f) => ({ ...f, idcepa: e.target.value }))}
-            >
-              <option value="">Todas</option>
-              {cepas.map((c) => (
-                <option key={c.idcepa} value={c.idcepa}>
-                  {c.idcepa}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-          <div className="col-12 col-sm-1">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setFiltros(FILTROS_VACIOS)}
-              disabled={!filtros.tipoKardex && !filtros.idcliente && !filtros.idcepa}
-            >
-              Limpiar
-            </Button>
-          </div>
+      <div className="row g-3 align-items-end mb-4">
+        <div className="col-12 col-sm-4 col-lg-3">
+          <SelectField label="Estado" value={filtros.tipoKardex} onChange={(e) => setFiltros((f) => ({ ...f, tipoKardex: e.target.value }))}>
+            <option value="">Todos</option>
+            {TIPOS_KARDEX.map((t) => (
+              <option key={t} value={t}>
+                {NOMBRE_TIPO[t]}
+              </option>
+            ))}
+          </SelectField>
         </div>
-      </Card>
+        <div className="col-12 col-sm-4 col-lg-3">
+          <SelectField label="Finca" value={filtros.idcliente} onChange={(e) => setFiltros((f) => ({ ...f, idcliente: e.target.value }))}>
+            <option value="">Todas</option>
+            {clientes.map((c) => (
+              <option key={c.idcliente} value={c.idcliente}>
+                {c.finca}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div className="col-12 col-sm-3 col-lg-3">
+          <SelectField label="Cepa" value={filtros.idcepa} onChange={(e) => setFiltros((f) => ({ ...f, idcepa: e.target.value }))}>
+            <option value="">Todas</option>
+            {cepas.map((c) => (
+              <option key={c.idcepa} value={c.idcepa}>
+                {c.idcepa}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div className="col-12 col-sm-1 col-lg-3">
+          <Button type="button" variant="ghost" onClick={() => setFiltros(FILTROS_VACIOS)} disabled={!hayFiltros}>
+            Limpiar
+          </Button>
+        </div>
+      </div>
 
       {cargando ? null : (
         <>
-          <div className="row g-3 mb-1">
-            {TIPOS_KARDEX.map((tipo) => (
-              <TarjetaEstado
-                key={tipo}
-                tipo={tipo}
-                valor={filtrado.filter((k) => k.tipoKardex === tipo).reduce((acc, k) => acc + k.cantidad, 0)}
-                total={totalFiltrado}
-              />
-            ))}
-          </div>
-
-          <div className="row g-4 mb-1">
-            <div className="col-12 col-lg-6">
-              <DonutChart titulo="Cantidad por estado" datos={datosPorTipo} />
+          <ComposicionInventario
+            porTipo={sumarPorTipo(baseComposicion)}
+            lotes={baseComposicion.length}
+            seleccionado={filtros.tipoKardex}
+            onSeleccionar={(t) => alternar("tipoKardex", t)}
+          />
+          <div className="row g-4">
+            <div className="col-12 col-xl-7">
+              <InventarioPorCepa filas={filasCepa} seleccionada={filtros.idcepa} onSeleccionar={(c) => alternar("idcepa", c)} />
             </div>
-            <div className="col-12 col-lg-6">
-              <BarChart titulo="Cantidad por cepa" datos={datosPorCepa} />
+            <div className="col-12 col-xl-5">
+              <ProximosAVencer lotes={filtrado} />
             </div>
           </div>
         </>

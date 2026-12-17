@@ -84,7 +84,7 @@ export function DemandaPage() {
 
   const nombreFinca = useMemo(() => {
     const mapa = new Map(clientes.map((c) => [c.idcliente, c.finca]));
-    return (idcliente: string) => mapa.get(idcliente) ?? idcliente.slice(0, 8);
+    return (idcliente: string | null) => (idcliente ? mapa.get(idcliente) ?? idcliente.slice(0, 8) : "Reserva interna");
   }, [clientes]);
 
   const filas = useMemo(() => (pedidos ? aplanar(pedidos, demanda) : []), [pedidos, demanda]);

@@ -43,5 +43,12 @@ public class DetallePedidoEntity {
     private CepaEntity cepa;
     @Column(nullable = false)
     private Integer cantidad;
+    /** Estado propio de esta línea a lo largo de todo el flujo (demanda,
+     * producción, calidad, despacho) — reusa el mismo catálogo que
+     * PedidoEntity.estadoPedido, que ahora se calcula a partir de estos
+     * (ver RecalculadorEstadoPedido) en vez de asignarse a mano. */
+    @ManyToOne
+    @JoinColumn(name = "idestadodetallepedido", nullable = false)
+    private EstadoPedidoEntity estadoDetallePedido;
 
 }

@@ -7,11 +7,13 @@ public class DetallePedidoDomain {
     private final UUID iddetalle;
     private final CepaDomain cepa;
     private final Integer cantidad;
+    private final EstadoPedidoDomain estadoDetallePedido;
 
     private DetallePedidoDomain(Builder builder) {
         this.iddetalle = builder.iddetalle;
         this.cepa = builder.cepa;
         this.cantidad = builder.cantidad;
+        this.estadoDetallePedido = builder.estadoDetallePedido;
     }
 
     public static Builder builder() {
@@ -30,10 +32,15 @@ public class DetallePedidoDomain {
         return cantidad;
     }
 
+    public EstadoPedidoDomain getEstadoDetallePedido() {
+        return estadoDetallePedido;
+    }
+
     public static class Builder {
         private UUID iddetalle;
         private CepaDomain cepa;
         private Integer cantidad;
+        private EstadoPedidoDomain estadoDetallePedido;
 
         private Builder() {
         }
@@ -50,6 +57,11 @@ public class DetallePedidoDomain {
 
         public Builder cantidad(Integer cantidad) {
             this.cantidad = cantidad;
+            return this;
+        }
+
+        public Builder estadoDetallePedido(EstadoPedidoDomain estadoDetallePedido) {
+            this.estadoDetallePedido = estadoDetallePedido;
             return this;
         }
 

@@ -19,6 +19,8 @@ public class PedidoDomain {
 
     private final String idpedido;
     private final UUID idcliente;
+    private final UUID idempleado;
+    private final UUID idempresa;
     private final Date fechasolicitud;
     private final SedeDomain sede;
     private final Date fechaenvio;
@@ -30,6 +32,8 @@ public class PedidoDomain {
     private PedidoDomain(Builder builder) {
         this.idpedido = builder.idpedido;
         this.idcliente = builder.idcliente;
+        this.idempleado = builder.idempleado;
+        this.idempresa = builder.idempresa;
         this.fechasolicitud = builder.fechasolicitud;
         this.sede = builder.sede;
         this.fechaenvio = builder.fechaenvio;
@@ -49,6 +53,14 @@ public class PedidoDomain {
 
     public UUID getIdcliente() {
         return idcliente;
+    }
+
+    public UUID getIdempleado() {
+        return idempleado;
+    }
+
+    public UUID getIdempresa() {
+        return idempresa;
     }
 
     public Date getFechasolicitud() {
@@ -89,6 +101,8 @@ public class PedidoDomain {
         return builder()
                 .idpedido(idpedido)
                 .idcliente(idcliente)
+                .idempleado(idempleado)
+                .idempresa(idempresa)
                 .fechasolicitud(fechasolicitud)
                 .sede(sede)
                 .fechaenvio(fechaenvio)
@@ -102,6 +116,8 @@ public class PedidoDomain {
     public static class Builder {
         private String idpedido;
         private UUID idcliente;
+        private UUID idempleado;
+        private UUID idempresa;
         private Date fechasolicitud;
         private SedeDomain sede;
         private Date fechaenvio;
@@ -120,6 +136,16 @@ public class PedidoDomain {
 
         public Builder idcliente(UUID idcliente) {
             this.idcliente = idcliente;
+            return this;
+        }
+
+        public Builder idempleado(UUID idempleado) {
+            this.idempleado = idempleado;
+            return this;
+        }
+
+        public Builder idempresa(UUID idempresa) {
+            this.idempresa = idempresa;
             return this;
         }
 

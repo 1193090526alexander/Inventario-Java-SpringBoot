@@ -2,6 +2,8 @@ package com.helmer.inventario.usecase.demanda.impl;
 
 import com.helmer.inventario.DetallePedidoEntity;
 import com.helmer.inventario.DetallePedidoRepository;
+import com.helmer.inventario.EstadoPedidoEntity;
+import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.KardexEntity;
 import com.helmer.inventario.KardexRepository;
 import com.helmer.inventario.TipoKardex;
@@ -10,6 +12,7 @@ import com.helmer.inventario.domain.ReservarKardexComando;
 import com.helmer.inventario.repository.RepositoryCustomException;
 import com.helmer.inventario.service.ServiceCustomException;
 import com.helmer.inventario.usecase.demanda.ReservarDemandaUseCase;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.validator.demanda.DemandaValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,19 +34,27 @@ import java.util.stream.Collectors;
 @Service
 public class ReservarDemandaUseCaseImpl implements ReservarDemandaUseCase {
 
+    private static final String ESTADO_DETALLE_DISPONIBLE = "DISPONIBLE";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ReservarDemandaUseCaseImpl.class);
 
     private final KardexRepository kardexRepository;
     private final DetallePedidoRepository detallePedidoRepository;
+    private final EstadoPedidoRepository estadoPedidoRepository;
     private final DemandaValidator demandaValidator;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
 
     public ReservarDemandaUseCaseImpl(
             KardexRepository kardexRepository,
             DetallePedidoRepository detallePedidoRepository,
-            DemandaValidator demandaValidator) {
+            EstadoPedidoRepository estadoPedidoRepository,
+            DemandaValidator demandaValidator,
+            RecalculadorEstadoPedido recalculadorEstadoPedido) {
         this.kardexRepository = kardexRepository;
         this.detallePedidoRepository = detallePedidoRepository;
+        this.estadoPedidoRepository = estadoPedidoRepository;
         this.demandaValidator = demandaValidator;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
     }
 
     @Override
@@ -154,5 +165,23 @@ public class ReservarDemandaUseCaseImpl implements ReservarDemandaUseCase {
             reservado.setEmpresa(kardex.getEmpresa());
             kardexRepository.save(reservado);
         }
+
+        marcarLineaDisponible(detalle);
+    }
+
+    /**
+     * "Camino A": la línea salta directo de PENDIENTE a DISPONIBLE, sin
+     * pasar por EN_PRODUCCION/EN_CALIDAD, porque el stock ya existía y se
+     * reservó directo contra un lote de Kardex existente.
+     */
+    private void marcarLineaDisponible(DetallePedidoEntity detalle) {
+        EstadoPedidoEntity estadoDisponible = estadoPedidoRepository
+                .findByEmpresaIdempresaAndNombreIgnoreCase(detalle.getEmpresa().getIdempresa(), ESTADO_DETALLE_DISPONIBLE)
+                .orElseThrow(() -> ServiceCustomException.createTechnicalException(
+                        "No existe el estado de pedido '" + ESTADO_DETALLE_DISPONIBLE + "'. Verifique la siembra de datos en estadopedido"
+                ));
+        detalle.setEstadoDetallePedido(estadoDisponible);
+        detallePedidoRepository.save(detalle);
+        recalculadorEstadoPedido.recalcular(detalle.getPedido());
     }
 }

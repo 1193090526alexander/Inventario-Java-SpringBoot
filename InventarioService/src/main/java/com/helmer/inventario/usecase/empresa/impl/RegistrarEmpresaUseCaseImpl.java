@@ -29,9 +29,11 @@ public class RegistrarEmpresaUseCaseImpl implements RegistrarEmpresaUseCase {
 
     /** Catálogo de estados de pedido con el que debe nacer toda empresa
      * nueva — mismos nombres que V3__seed_estadopedido.sql + V14 (que agregó
-     * EN_PRODUCCION), pero ahora por-empresa en vez de global. */
+     * EN_PRODUCCION) + V31 (que agregó EN_CALIDAD/DISPONIBLE/EN_DESPACHO,
+     * el ciclo de vida por línea de pedido), pero ahora por-empresa en vez
+     * de global. */
     private static final List<String> ESTADOS_PEDIDO_POR_DEFECTO = List.of(
-            "PENDIENTE", "EN_PROCESO", "EN_PRODUCCION", "ENVIADO", "ENTREGADO", "CANCELADO"
+            "PENDIENTE", "EN_PROCESO", "EN_PRODUCCION", "EN_CALIDAD", "DISPONIBLE", "EN_DESPACHO", "ENVIADO", "ENTREGADO", "CANCELADO"
     );
 
     /** Catálogo de estados de producción con el que debe nacer toda empresa

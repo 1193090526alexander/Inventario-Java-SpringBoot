@@ -1,5 +1,7 @@
 package com.helmer.inventario.usecase.pedido.impl;
 
+import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.DetallePedidoRepository;
 import com.helmer.inventario.EstadoPedidoEntity;
 import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.PedidoEntity;
@@ -24,6 +26,7 @@ public class EstadoPedidoUseCaseImpl implements EstadoPedidoUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(EstadoPedidoUseCaseImpl.class);
 
     private final PedidoRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
     private final EstadoPedidoRepository estadoPedidoRepository;
     private final PedidoEntityMapper pedidoEntityMapper;
     private final EstadoPedidoEntityMapper estadoPedidoEntityMapper;
@@ -31,11 +34,13 @@ public class EstadoPedidoUseCaseImpl implements EstadoPedidoUseCase {
 
     public EstadoPedidoUseCaseImpl(
             PedidoRepository pedidoRepository,
+            DetallePedidoRepository detallePedidoRepository,
             EstadoPedidoRepository estadoPedidoRepository,
             PedidoEntityMapper pedidoEntityMapper,
             EstadoPedidoEntityMapper estadoPedidoEntityMapper,
             PedidoValidator pedidoValidator) {
         this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
         this.estadoPedidoRepository = estadoPedidoRepository;
         this.pedidoEntityMapper = pedidoEntityMapper;
         this.estadoPedidoEntityMapper = estadoPedidoEntityMapper;
@@ -69,6 +74,14 @@ public class EstadoPedidoUseCaseImpl implements EstadoPedidoUseCase {
 
             pedidoEntity.setEstadoPedido(nuevoEstadoEntity);
             pedidoRepository.save(pedidoEntity);
+
+            // El único cambio manual permitido es CANCELADO (ver
+            // PedidoValidator.validarCambioEstado) — se propaga a cada línea
+            // para que quede consistente con el estado del pedido.
+            for (DetallePedidoEntity detalle : pedidoEntity.getDetalles()) {
+                detalle.setEstadoDetallePedido(nuevoEstadoEntity);
+                detallePedidoRepository.save(detalle);
+            }
 
             return "Estado del pedido actualizado a " + pedidoActualizado.getEstadoPedido().getNombre();
         } catch (ServiceCustomException exception) {

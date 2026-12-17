@@ -59,6 +59,11 @@ public class ListarPedidosDespachablesUseCaseImpl implements ListarPedidosDespac
     }
 
     private boolean esDespachable(PedidoEntity pedido) {
+        // Una reserva interna (sin cliente ni sede, a cargo de un empleado)
+        // nunca se despacha: no tiene a quién enviarse.
+        if (pedido.getCliente() == null) {
+            return false;
+        }
         if (pedido.getEstadoPedido() != null && ESTADOS_NO_DESPACHABLES.contains(pedido.getEstadoPedido().getNombre())) {
             return false;
         }

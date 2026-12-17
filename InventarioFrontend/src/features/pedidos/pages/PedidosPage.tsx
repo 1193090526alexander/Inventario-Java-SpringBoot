@@ -17,6 +17,7 @@ import { clientesApi } from "../../clientes/api/clientesApi";
 import { pedidosApi, type FiltroPedido } from "../api/pedidosApi";
 import { estadoPedidoApi } from "../../estadopedido/api/estadoPedidoApi";
 import { EstadoBadge } from "../components/EstadoBadge";
+import { EstadoAvance } from "../components/EstadoAvance";
 import type { ClienteDTO, DetallePedidoDTO, EstadoPedidoDTO, PedidoDTO } from "../../../core/api/types";
 
 const FILTROS_VACIOS: FiltroPedido = { idcliente: "", idpedido: "", idcepa: "", idespecie: "" };
@@ -189,7 +190,7 @@ export function PedidosPage() {
 
   const nombreFinca = useMemo(() => {
     const mapa = new Map(clientes.map((c) => [c.idcliente, c.finca]));
-    return (idcliente: string) => mapa.get(idcliente) ?? idcliente.slice(0, 8);
+    return (idcliente: string | null) => (idcliente ? mapa.get(idcliente) ?? idcliente.slice(0, 8) : "Reserva interna");
   }, [clientes]);
 
   const filas = useMemo(() => (pedidos ? aplanar(pedidos, filtrosAplicados) : []), [pedidos, filtrosAplicados]);
@@ -197,7 +198,7 @@ export function PedidosPage() {
   const columnas: Column<FilaPedido>[] = [
     { header: "Pedido", render: (f) => f.pedido.idpedido, mono: true },
     ...(esCliente ? [] : [{ header: "Finca", render: (f: FilaPedido) => nombreFinca(f.pedido.idcliente) }]),
-    { header: "Estado", render: (f) => <EstadoBadge nombre={f.pedido.estadoPedido?.nombre ?? ""} /> },
+    { header: "Estado pedido", render: (f) => <EstadoBadge nombre={f.pedido.estadoPedido?.nombre ?? ""} /> },
     { header: "Solicitado", render: (f) => new Date(f.pedido.fechasolicitud).toLocaleDateString("es-CO") },
     { header: "Envío", render: (f) => new Date(f.pedido.fechaenvio).toLocaleDateString("es-CO") },
     { header: "Sede", render: (f) => f.pedido.sede?.nombresede },
@@ -212,6 +213,10 @@ export function PedidosPage() {
     { header: "Cepa", render: (f) => f.detalle.cepa.idcepa, mono: true },
     { header: "Especie", render: (f) => <em className="fst-italic">{f.detalle.cepa.especie?.nombre}</em> },
     { header: "Cantidad", render: (f) => f.detalle.cantidad, mono: true },
+    {
+      header: "Avance de la línea",
+      render: (f) => (f.detalle.estadoDetallePedido ? <EstadoAvance nombre={f.detalle.estadoDetallePedido.nombre} /> : "—"),
+    },
     ...(esCliente
       ? [
           {

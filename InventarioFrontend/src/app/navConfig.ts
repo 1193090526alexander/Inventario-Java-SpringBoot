@@ -1,41 +1,44 @@
 import {
   IconGrid,
-  IconUsersGroup,
-  IconCart,
-  IconLeaf,
-  IconFlask,
-  IconBuilding,
   IconPin,
   IconLink,
   IconUser,
   IconPlusCircle,
   IconClipboardList,
-  IconLayers,
   IconCheckCircle,
   IconInbox,
   IconHistory,
-  IconTruck,
+  IconBuilding,
+  IconPetri,
+  IconBacilo,
+  IconFinca,
+  IconCajaPedido,
+  IconDemandaFrasco,
+  IconBiorreactor,
+  IconMicroscopio,
+  IconViales,
+  IconCisterna,
 } from "../core/ui/icons";
 
-const IconDemanda = IconCart;
-const IconProduccion = IconFlask;
-const IconKardex = IconLayers;
-const IconCalidad = IconCheckCircle;
+const IconDemanda = IconDemandaFrasco;
+const IconProduccion = IconBiorreactor;
+const IconKardex = IconViales;
+const IconCalidad = IconMicroscopio;
 
 export const NAV_GROUPS = [
   {
     label: "Catálogo",
-    icon: IconGrid,
+    icon: IconPetri,
     items: [
-      { to: "/especies", label: "Especies", icon: IconLeaf, description: "Catálogo base de especies biológicas." },
-      { to: "/cepas", label: "Cepas", icon: IconFlask, description: "Cepas asociadas a cada especie." },
+      { to: "/especies", label: "Especies", icon: IconBacilo, description: "Catálogo base de especies biológicas." },
+      { to: "/cepas", label: "Cepas", icon: IconPetri, description: "Cepas asociadas a cada especie." },
     ],
   },
   {
     label: "Clientes",
-    icon: IconUsersGroup,
+    icon: IconFinca,
     items: [
-      { to: "/clientes", label: "Clientes", icon: IconBuilding, description: "Fincas registradas y su información." },
+      { to: "/clientes", label: "Clientes", icon: IconFinca, description: "Fincas registradas y su información." },
       { to: "/sedes", label: "Sedes", icon: IconPin, description: "Sedes de entrega de cada finca." },
       { to: "/cepas-cliente", label: "Cepas por cliente", icon: IconLink, description: "Cepas asignadas a cada finca." },
       { to: "/usuarios-finca", label: "Usuarios de finca", icon: IconUser, description: "Cuentas con rol CLIENTE por finca." },
@@ -43,7 +46,7 @@ export const NAV_GROUPS = [
   },
   {
     label: "Pedidos",
-    icon: IconCart,
+    icon: IconCajaPedido,
     items: [
       { to: "/pedidos/nuevo", label: "Nuevo pedido", icon: IconPlusCircle, description: "Crea un pedido para una finca." },
       { to: "/pedidos", label: "Pedidos", icon: IconClipboardList, description: "Consulta y gestiona los pedidos." },
@@ -81,9 +84,9 @@ export const NAV_GROUPS = [
   },
   {
     label: "Despachos",
-    icon: IconTruck,
+    icon: IconCisterna,
     items: [
-      { to: "/despachos", label: "Despachos", icon: IconTruck, description: "Prepara, valida y despacha pedidos 100% disponibles en Kardex." },
+      { to: "/despachos", label: "Despachos", icon: IconCisterna, description: "Prepara, valida y despacha pedidos 100% disponibles en Kardex." },
       { to: "/transportadoras", label: "Transportadoras", icon: IconLink, description: "Empresas transportadoras y sus sedes." },
     ],
   },

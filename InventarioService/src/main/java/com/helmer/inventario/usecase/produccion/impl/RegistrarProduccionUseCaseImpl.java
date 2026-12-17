@@ -11,8 +11,6 @@ import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.EstadoProduccionEntity;
 import com.helmer.inventario.EstadoProduccionRepository;
 import com.helmer.inventario.KardexRepository;
-import com.helmer.inventario.PedidoEntity;
-import com.helmer.inventario.PedidoRepository;
 import com.helmer.inventario.ProduccionDetalleEntity;
 import com.helmer.inventario.ProduccionEntity;
 import com.helmer.inventario.ProduccionDetalleRepository;
@@ -22,6 +20,7 @@ import com.helmer.inventario.domain.ItemProduccionComando;
 import com.helmer.inventario.domain.RegistrarProduccionComando;
 import com.helmer.inventario.repository.RepositoryCustomException;
 import com.helmer.inventario.service.ServiceCustomException;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.usecase.produccion.RegistrarProduccionUseCase;
 import com.helmer.inventario.validator.demanda.DemandaValidator;
 import org.slf4j.Logger;
@@ -56,10 +55,10 @@ public class RegistrarProduccionUseCaseImpl implements RegistrarProduccionUseCas
     private final EmpresaRepository empresaRepository;
     private final EstadoProduccionRepository estadoProduccionRepository;
     private final DetallePedidoRepository detallePedidoRepository;
-    private final PedidoRepository pedidoRepository;
     private final EstadoPedidoRepository estadoPedidoRepository;
     private final KardexRepository kardexRepository;
     private final DemandaValidator demandaValidator;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
 
     public RegistrarProduccionUseCaseImpl(
             ProduccionRepository produccionRepository,
@@ -68,20 +67,20 @@ public class RegistrarProduccionUseCaseImpl implements RegistrarProduccionUseCas
             EmpresaRepository empresaRepository,
             EstadoProduccionRepository estadoProduccionRepository,
             DetallePedidoRepository detallePedidoRepository,
-            PedidoRepository pedidoRepository,
             EstadoPedidoRepository estadoPedidoRepository,
             KardexRepository kardexRepository,
-            DemandaValidator demandaValidator) {
+            DemandaValidator demandaValidator,
+            RecalculadorEstadoPedido recalculadorEstadoPedido) {
         this.produccionRepository = produccionRepository;
         this.produccionDetalleRepository = produccionDetalleRepository;
         this.cepaRepository = cepaRepository;
         this.empresaRepository = empresaRepository;
         this.estadoProduccionRepository = estadoProduccionRepository;
         this.detallePedidoRepository = detallePedidoRepository;
-        this.pedidoRepository = pedidoRepository;
         this.estadoPedidoRepository = estadoPedidoRepository;
         this.kardexRepository = kardexRepository;
         this.demandaValidator = demandaValidator;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
     }
 
     @Override
@@ -133,7 +132,7 @@ public class RegistrarProduccionUseCaseImpl implements RegistrarProduccionUseCas
             produccionEntity.setDetalles(detalleEntities);
 
             produccionRepository.save(produccionEntity);
-            marcarPedidosEnProduccion(detallesReales, comando.getIdempresa());
+            marcarLineasEnProduccion(detallesReales, comando.getIdempresa());
 
             return "Producción registrada exitosamente con el id " + produccionEntity.getIdop();
         } catch (ServiceCustomException exception) {
@@ -197,11 +196,13 @@ public class RegistrarProduccionUseCaseImpl implements RegistrarProduccionUseCas
     }
 
     /**
-     * Todo pedido que aportó al menos una línea real (no relleno) a esta
-     * producción pasa a EN_PRODUCCION, sin importar si el resto de sus
-     * líneas siguen pendientes o ya se despacharon.
+     * Cada línea real (no relleno) que se agrupó en esta producción pasa a
+     * EN_PRODUCCION — solo ESA línea, no el pedido completo: el resto de
+     * las líneas de un mismo pedido pueden seguir PENDIENTE o estar en
+     * cualquier otra etapa. El estado que ve el pedido se recalcula aparte
+     * (ver RecalculadorEstadoPedido) a partir del de todas sus líneas.
      */
-    private void marcarPedidosEnProduccion(List<DetallePedidoEntity> detallesReales, java.util.UUID idempresa) {
+    private void marcarLineasEnProduccion(List<DetallePedidoEntity> detallesReales, java.util.UUID idempresa) {
         if (detallesReales.isEmpty()) {
             return;
         }
@@ -211,14 +212,13 @@ public class RegistrarProduccionUseCaseImpl implements RegistrarProduccionUseCas
                         "No existe el estado de pedido '" + ESTADO_PEDIDO_EN_PRODUCCION + "'. Verifique la siembra de datos en estadopedido"
                 ));
 
-        Set<String> idsPedidoVistos = new HashSet<>();
+        java.util.Map<String, com.helmer.inventario.PedidoEntity> pedidosTocados = new java.util.LinkedHashMap<>();
         for (DetallePedidoEntity detalle : detallesReales) {
-            PedidoEntity pedido = detalle.getPedido();
-            if (idsPedidoVistos.add(pedido.getIdpedido())) {
-                pedido.setEstadoPedido(estadoEnProduccion);
-                pedidoRepository.save(pedido);
-            }
+            detalle.setEstadoDetallePedido(estadoEnProduccion);
+            detallePedidoRepository.save(detalle);
+            pedidosTocados.putIfAbsent(detalle.getPedido().getIdpedido(), detalle.getPedido());
         }
+        pedidosTocados.values().forEach(recalculadorEstadoPedido::recalcular);
     }
 
     private String generarSiguienteIdOp() {

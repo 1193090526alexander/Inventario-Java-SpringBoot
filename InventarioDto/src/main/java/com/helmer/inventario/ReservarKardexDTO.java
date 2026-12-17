@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotEmpty;
 
 import java.util.List;
 
-public class ReservarKardexDTO {
+public class    ReservarKardexDTO {
 
     @NotEmpty(message = "Debe indicar al menos un lote a reservar")
     @Valid

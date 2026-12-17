@@ -7,7 +7,7 @@
 # y view-realm sobre el realm "inventario".
 set -euo pipefail
 
-KEYCLOAK_URL="http://localhost:8081"
+KEYCLOAK_URL="http://localhost:8083"
 REALM="inventario"
 
 ADMIN_TOKEN=$(curl -s -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \

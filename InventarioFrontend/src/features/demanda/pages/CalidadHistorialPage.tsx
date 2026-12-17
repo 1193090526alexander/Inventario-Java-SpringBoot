@@ -9,6 +9,7 @@ import { useToast } from "../../../core/ui/ToastProvider";
 import { IconColumns } from "../../../core/ui/icons";
 import { produccionApi } from "../api/produccionApi";
 import type { CalidadDTO, ProduccionDTO } from "../../../core/api/types";
+import { formatearCientifica } from "../../../core/utils/notacionCientifica";
 
 interface FilaHistorial {
   calidad: CalidadDTO;
@@ -112,8 +113,8 @@ export function CalidadHistorialPage() {
     tipoAnalisis: { header: "Tipo de análisis", render: (f) => f.calidad.tipoAnalisis.nombre },
     usuario: { header: "Registrado por", render: (f) => f.calidad.usuarioanalisis },
     fecharegistro: { header: "Fecha registro", render: (f) => new Date(f.calidad.fecharegistro).toLocaleString("es-CO") },
-    esporasml: { header: "Esporas/ml", render: (f) => f.calidad.esporasml, mono: true },
-    ufcml: { header: "UFC/ml", render: (f) => f.calidad.ufcml, mono: true },
+    esporasml: { header: "Esporas/ml", render: (f) => formatearCientifica(f.calidad.esporasml), mono: true },
+    ufcml: { header: "UFC/ml", render: (f) => formatearCientifica(f.calidad.ufcml), mono: true },
     dilucion: { header: "Dilución", render: (f) => f.calidad.dilucion, mono: true },
     ncolonias: { header: "N° colonias", render: (f) => f.calidad.ncolonias, mono: true },
     ncoloniasdilucion: { header: "N° colonias en dilución", render: (f) => f.calidad.ncoloniasdilucion, mono: true },

@@ -4,7 +4,6 @@ import com.helmer.inventario.CepaEntity;
 import com.helmer.inventario.DetallePedidoEntity;
 import com.helmer.inventario.DetallePedidoRepository;
 import com.helmer.inventario.KardexRepository;
-import com.helmer.inventario.ProduccionDetalleRepository;
 import com.helmer.inventario.TipoKardex;
 import com.helmer.inventario.domain.DemandaCepaDomain;
 import com.helmer.inventario.mapper.cepa.CepaEntityMapper;
@@ -38,19 +37,16 @@ public class ConsultarDemandaUseCaseImpl implements ConsultarDemandaUseCase {
 
     private final DetallePedidoRepository detallePedidoRepository;
     private final KardexRepository kardexRepository;
-    private final ProduccionDetalleRepository produccionDetalleRepository;
     private final CepaEntityMapper cepaEntityMapper;
     private final KardexEntityMapper kardexEntityMapper;
 
     public ConsultarDemandaUseCaseImpl(
             DetallePedidoRepository detallePedidoRepository,
             KardexRepository kardexRepository,
-            ProduccionDetalleRepository produccionDetalleRepository,
             CepaEntityMapper cepaEntityMapper,
             KardexEntityMapper kardexEntityMapper) {
         this.detallePedidoRepository = detallePedidoRepository;
         this.kardexRepository = kardexRepository;
-        this.produccionDetalleRepository = produccionDetalleRepository;
         this.cepaEntityMapper = cepaEntityMapper;
         this.kardexEntityMapper = kardexEntityMapper;
     }
@@ -81,9 +77,7 @@ public class ConsultarDemandaUseCaseImpl implements ConsultarDemandaUseCase {
     }
 
     private boolean estaPendiente(DetallePedidoEntity detalle) {
-        boolean yaReservado = kardexRepository.existsByDetalleIddetalleAndTipoKardex(detalle.getIddetalle(), TipoKardex.RESERVADO);
-        boolean yaPooled = produccionDetalleRepository.existsByDetalleIddetalle(detalle.getIddetalle());
-        return !yaReservado && !yaPooled;
+        return "PENDIENTE".equalsIgnoreCase(detalle.getEstadoDetallePedido().getNombre());
     }
 
     private DemandaCepaDomain construirDemandaCepa(List<DetallePedidoEntity> detallesDeLaCepa) {
@@ -97,7 +91,9 @@ public class ConsultarDemandaUseCaseImpl implements ConsultarDemandaUseCase {
                 .map(detalle -> new com.helmer.inventario.domain.DemandaDetalleDomain(
                         detalle.getIddetalle(),
                         detalle.getPedido().getIdpedido(),
-                        detalle.getPedido().getCliente().getIdcliente(),
+                        // Nulo para una reserva interna (pedido sin cliente, a
+                        // cargo de un empleado en su lugar).
+                        detalle.getPedido().getCliente() != null ? detalle.getPedido().getCliente().getIdcliente() : null,
                         detalle.getCantidad()
                 ))
                 .toList();

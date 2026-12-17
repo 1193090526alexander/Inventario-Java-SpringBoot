@@ -15,6 +15,16 @@ export interface RegistrarPedidoInput {
   detalles: DetalleInput[];
 }
 
+/** Reserva interna: sin cliente ni sede, a cargo de un empleado. Puede tener
+ * varias cepas (una por línea, sin repetir); en cada una la cantidad siempre
+ * es el litrosporlote de la empresa (el backend la exige exacta, ver
+ * PedidoValidator). */
+export interface RegistrarReservaInternaInput {
+  idempleado: string;
+  fechaenvio: string;
+  detalles: DetalleInput[];
+}
+
 export interface FiltroPedido {
   idcliente?: string;
   idpedido?: string;
@@ -45,6 +55,16 @@ export const pedidosApi = {
       fechaenvio: input.fechaenvio,
       pedidoanticipado: input.pedidoanticipado,
       enviosparciales: input.enviosparciales,
+      detalles: input.detalles.map((d) => ({ cepa: { idcepa: d.idcepa }, cantidad: d.cantidad })),
+    });
+    return firstMessage(response);
+  },
+  registrarReservaInterna: async (input: RegistrarReservaInternaInput): Promise<string> => {
+    const response = await apiClient.post<PedidoDTO>("/Api/v1/pedido", {
+      idempleado: input.idempleado,
+      fechaenvio: input.fechaenvio,
+      pedidoanticipado: false,
+      enviosparciales: false,
       detalles: input.detalles.map((d) => ({ cepa: { idcepa: d.idcepa }, cantidad: d.cantidad })),
     });
     return firstMessage(response);

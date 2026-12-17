@@ -6,6 +6,8 @@ import com.helmer.inventario.CepaRepository;
 import com.helmer.inventario.ClienteEntity;
 import com.helmer.inventario.ClienteRepository;
 import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.EmpresaEntity;
+import com.helmer.inventario.EmpresaRepository;
 import com.helmer.inventario.EstadoPedidoEntity;
 import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.PedidoEntity;
@@ -42,6 +44,7 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
     private final SedeRepository sedeRepository;
     private final CepaRepository cepaRepository;
     private final EstadoPedidoRepository estadoPedidoRepository;
+    private final EmpresaRepository empresaRepository;
     private final PedidoValidator pedidoValidator;
     private final PedidoEntityMapper pedidoEntityMapper;
 
@@ -51,6 +54,7 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
             SedeRepository sedeRepository,
             CepaRepository cepaRepository,
             EstadoPedidoRepository estadoPedidoRepository,
+            EmpresaRepository empresaRepository,
             PedidoValidator pedidoValidator,
             PedidoEntityMapper pedidoEntityMapper) {
         this.pedidoRepository = pedidoRepository;
@@ -58,6 +62,7 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
         this.sedeRepository = sedeRepository;
         this.cepaRepository = cepaRepository;
         this.estadoPedidoRepository = estadoPedidoRepository;
+        this.empresaRepository = empresaRepository;
         this.pedidoValidator = pedidoValidator;
         this.pedidoEntityMapper = pedidoEntityMapper;
     }
@@ -68,19 +73,33 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
         try {
             pedidoValidator.validarCrear(domain);
 
-            ClienteEntity clienteEntity = clienteRepository.findById(domain.getIdcliente())
-                    .orElseThrow(() -> ServiceCustomException.createBusinessException(
-                            "No existe un cliente con id: " + domain.getIdcliente(),
-                            "El cliente indicado no existe"
-                    ));
+            boolean esReservaInterna = domain.getIdcliente() == null;
 
-            SedeEntity sedeEntity = sedeRepository.findById(domain.getSede().getIdsede())
-                    .orElseThrow(() -> ServiceCustomException.createBusinessException(
-                            "No existe una sede con id: " + domain.getSede().getIdsede(),
-                            "La sede seleccionada no existe"
-                    ));
+            ClienteEntity clienteEntity = null;
+            SedeEntity sedeEntity = null;
+            EmpresaEntity empresaEntity;
 
-            EstadoPedidoEntity estadoInicial = estadoPedidoRepository.findByEmpresaIdempresaAndNombreIgnoreCase(clienteEntity.getEmpresa().getIdempresa(), ESTADO_INICIAL)
+            if (esReservaInterna) {
+                empresaEntity = empresaRepository.findById(domain.getIdempresa())
+                        .orElseThrow(() -> ServiceCustomException.createBusinessException(
+                                "No existe una empresa con id: " + domain.getIdempresa(),
+                                "La empresa indicada no existe"
+                        ));
+            } else {
+                clienteEntity = clienteRepository.findById(domain.getIdcliente())
+                        .orElseThrow(() -> ServiceCustomException.createBusinessException(
+                                "No existe un cliente con id: " + domain.getIdcliente(),
+                                "El cliente indicado no existe"
+                        ));
+                sedeEntity = sedeRepository.findById(domain.getSede().getIdsede())
+                        .orElseThrow(() -> ServiceCustomException.createBusinessException(
+                                "No existe una sede con id: " + domain.getSede().getIdsede(),
+                                "La sede seleccionada no existe"
+                        ));
+                empresaEntity = clienteEntity.getEmpresa();
+            }
+
+            EstadoPedidoEntity estadoInicial = estadoPedidoRepository.findByEmpresaIdempresaAndNombreIgnoreCase(empresaEntity.getIdempresa(), ESTADO_INICIAL)
                     .orElseThrow(() -> ServiceCustomException.createTechnicalException(
                             "No existe el estado de pedido inicial '" + ESTADO_INICIAL + "'. Verifique la siembra de datos en estadopedido"
                     ));
@@ -89,12 +108,13 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
             pedidoEntity.setIdpedido(generarSiguienteIdPedido());
             pedidoEntity.setCliente(clienteEntity);
             pedidoEntity.setSede(sedeEntity);
+            pedidoEntity.setIdempleado(domain.getIdempleado());
             pedidoEntity.setEstadoPedido(estadoInicial);
-            pedidoEntity.setEmpresa(clienteEntity.getEmpresa());
+            pedidoEntity.setEmpresa(empresaEntity);
 
             List<DetallePedidoEntity> detalleEntities = new ArrayList<>();
             for (DetallePedidoDomain detalleDomain : domain.getDetalles()) {
-                CepaEntity cepaEntity = cepaRepository.findById(new CepaId(clienteEntity.getEmpresa().getIdempresa(), detalleDomain.getCepa().getIdcepa()))
+                CepaEntity cepaEntity = cepaRepository.findById(new CepaId(empresaEntity.getIdempresa(), detalleDomain.getCepa().getIdcepa()))
                         .orElseThrow(() -> ServiceCustomException.createBusinessException(
                                 "No existe una cepa con id: " + detalleDomain.getCepa().getIdcepa(),
                                 "Una de las cepas indicadas no existe"
@@ -102,10 +122,11 @@ public class RegistrarPedidoUseCaseImpl implements RegistrarPedidoUseCase {
 
                 DetallePedidoEntity detalleEntity = new DetallePedidoEntity();
                 detalleEntity.setPedido(pedidoEntity);
-                detalleEntity.setEmpresa(clienteEntity.getEmpresa());
+                detalleEntity.setEmpresa(empresaEntity);
                 detalleEntity.setCepa(cepaEntity);
                 detalleEntity.setIdcepa(cepaEntity.getIdcepa());
                 detalleEntity.setCantidad(detalleDomain.getCantidad());
+                detalleEntity.setEstadoDetallePedido(estadoInicial);
                 detalleEntities.add(detalleEntity);
             }
             pedidoEntity.setDetalles(detalleEntities);

@@ -4,6 +4,8 @@ import com.helmer.inventario.DespachoEntity;
 import com.helmer.inventario.DespachoRepository;
 import com.helmer.inventario.DetalleDespachoLoteEntity;
 import com.helmer.inventario.DetalleDespachoLoteRepository;
+import com.helmer.inventario.DetallePedidoEntity;
+import com.helmer.inventario.DetallePedidoRepository;
 import com.helmer.inventario.EmpresaTransportadoraEntity;
 import com.helmer.inventario.EmpresaTransportadoraRepository;
 import com.helmer.inventario.EstadoDespacho;
@@ -13,7 +15,6 @@ import com.helmer.inventario.EstadoPedidoRepository;
 import com.helmer.inventario.KardexEntity;
 import com.helmer.inventario.KardexRepository;
 import com.helmer.inventario.PedidoEntity;
-import com.helmer.inventario.PedidoRepository;
 import com.helmer.inventario.SedeTransportadoraEntity;
 import com.helmer.inventario.SedeTransportadoraRepository;
 import com.helmer.inventario.TipoKardex;
@@ -21,6 +22,7 @@ import com.helmer.inventario.domain.AsignarTransporteComando;
 import com.helmer.inventario.service.ServiceCustomException;
 import com.helmer.inventario.usecase.despacho.AsignarTransporteUseCase;
 import com.helmer.inventario.usecase.despacho.HistorialDespachoRegistrador;
+import com.helmer.inventario.usecase.pedido.impl.RecalculadorEstadoPedido;
 import com.helmer.inventario.validator.despacho.DespachoValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +44,7 @@ import java.util.List;
 @Service
 public class AsignarTransporteUseCaseImpl implements AsignarTransporteUseCase {
 
-    private static final String ESTADO_PEDIDO_ENVIADO = "ENVIADO";
+    private static final String ESTADO_DETALLE_ENVIADO = "ENVIADO";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AsignarTransporteUseCaseImpl.class);
 
@@ -51,10 +53,11 @@ public class AsignarTransporteUseCaseImpl implements AsignarTransporteUseCase {
     private final SedeTransportadoraRepository sedeTransportadoraRepository;
     private final DetalleDespachoLoteRepository detalleDespachoLoteRepository;
     private final KardexRepository kardexRepository;
-    private final PedidoRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
     private final EstadoPedidoRepository estadoPedidoRepository;
     private final DespachoValidator despachoValidator;
     private final HistorialDespachoRegistrador historialDespachoRegistrador;
+    private final RecalculadorEstadoPedido recalculadorEstadoPedido;
 
     public AsignarTransporteUseCaseImpl(
             DespachoRepository despachoRepository,
@@ -62,19 +65,21 @@ public class AsignarTransporteUseCaseImpl implements AsignarTransporteUseCase {
             SedeTransportadoraRepository sedeTransportadoraRepository,
             DetalleDespachoLoteRepository detalleDespachoLoteRepository,
             KardexRepository kardexRepository,
-            PedidoRepository pedidoRepository,
+            DetallePedidoRepository detallePedidoRepository,
             EstadoPedidoRepository estadoPedidoRepository,
             DespachoValidator despachoValidator,
-            HistorialDespachoRegistrador historialDespachoRegistrador) {
+            HistorialDespachoRegistrador historialDespachoRegistrador,
+            RecalculadorEstadoPedido recalculadorEstadoPedido) {
         this.despachoRepository = despachoRepository;
         this.empresaTransportadoraRepository = empresaTransportadoraRepository;
         this.sedeTransportadoraRepository = sedeTransportadoraRepository;
         this.detalleDespachoLoteRepository = detalleDespachoLoteRepository;
         this.kardexRepository = kardexRepository;
-        this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
         this.estadoPedidoRepository = estadoPedidoRepository;
         this.despachoValidator = despachoValidator;
         this.historialDespachoRegistrador = historialDespachoRegistrador;
+        this.recalculadorEstadoPedido = recalculadorEstadoPedido;
     }
 
     @Override
@@ -129,7 +134,7 @@ public class AsignarTransporteUseCaseImpl implements AsignarTransporteUseCase {
             }
 
             despachoRepository.save(despacho);
-            actualizarPedidoAEnviado(despacho.getPedido());
+            marcarLineasEnviadas(despacho.getPedido());
             historialDespachoRegistrador.registrar(despacho, estadoAnterior, comando.getUsuario(), "Guía de envío: " + comando.getGuiaenvio());
 
             return "Despacho " + despacho.getIdespacho() + " despachado con guía " + comando.getGuiaenvio();
@@ -170,13 +175,16 @@ public class AsignarTransporteUseCaseImpl implements AsignarTransporteUseCase {
         }
     }
 
-    private void actualizarPedidoAEnviado(PedidoEntity pedido) {
+    private void marcarLineasEnviadas(PedidoEntity pedido) {
         EstadoPedidoEntity estadoEnviado = estadoPedidoRepository.findByEmpresaIdempresaAndNombreIgnoreCase(
-                        pedido.getEmpresa().getIdempresa(), ESTADO_PEDIDO_ENVIADO)
+                        pedido.getEmpresa().getIdempresa(), ESTADO_DETALLE_ENVIADO)
                 .orElseThrow(() -> ServiceCustomException.createTechnicalException(
-                        "No existe el estado de pedido '" + ESTADO_PEDIDO_ENVIADO + "'. Verifique la siembra de datos en estadopedido"
+                        "No existe el estado de pedido '" + ESTADO_DETALLE_ENVIADO + "'. Verifique la siembra de datos en estadopedido"
                 ));
-        pedido.setEstadoPedido(estadoEnviado);
-        pedidoRepository.save(pedido);
+        for (DetallePedidoEntity detalle : pedido.getDetalles()) {
+            detalle.setEstadoDetallePedido(estadoEnviado);
+            detallePedidoRepository.save(detalle);
+        }
+        recalculadorEstadoPedido.recalcular(pedido);
     }
 }

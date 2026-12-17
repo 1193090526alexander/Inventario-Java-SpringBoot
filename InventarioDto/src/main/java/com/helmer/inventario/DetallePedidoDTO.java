@@ -16,6 +16,8 @@ public class DetallePedidoDTO {
     @Min(value = 1, message = "La cantidad debe ser un número mayor a cero")
     private Integer cantidad;
 
+    private EstadoPedidoDTO estadoDetallePedido;
+
     public UUID getIddetalle() {
         return iddetalle;
     }
@@ -40,6 +42,14 @@ public class DetallePedidoDTO {
         this.cantidad = cantidad;
     }
 
+    public EstadoPedidoDTO getEstadoDetallePedido() {
+        return estadoDetallePedido;
+    }
+
+    public void setEstadoDetallePedido(EstadoPedidoDTO estadoDetallePedido) {
+        this.estadoDetallePedido = estadoDetallePedido;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -62,6 +72,11 @@ public class DetallePedidoDTO {
 
         public Builder cantidad(Integer cantidad) {
             dto.setCantidad(cantidad);
+            return this;
+        }
+
+        public Builder estadoDetallePedido(EstadoPedidoDTO estadoDetallePedido) {
+            dto.setEstadoDetallePedido(estadoDetallePedido);
             return this;
         }
 

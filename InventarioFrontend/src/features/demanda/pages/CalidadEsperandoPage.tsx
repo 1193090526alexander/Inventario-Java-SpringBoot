@@ -89,8 +89,10 @@ function RegistrarAnalisisModal({
   const { notifySuccess, notifyError } = useToast();
   const [tipos, setTipos] = useState<TipoAnalisisDTO[]>([]);
   const [idtipoanalisis, setIdtipoanalisis] = useState("");
-  const [esporasml, setEsporasml] = useState("");
-  const [ufcml, setUfcml] = useState("");
+  const [esporasMantisa, setEsporasMantisa] = useState("");
+  const [esporasExponente, setEsporasExponente] = useState("");
+  const [ufcMantisa, setUfcMantisa] = useState("");
+  const [ufcExponente, setUfcExponente] = useState("");
   const [dilucion, setDilucion] = useState("");
   const [ncolonias, setNcolonias] = useState("");
   const [ncoloniasdilucion, setNcoloniasdilucion] = useState("");
@@ -108,8 +110,10 @@ function RegistrarAnalisisModal({
 
   const completo =
     idtipoanalisis &&
-    esporasml !== "" &&
-    ufcml !== "" &&
+    esporasMantisa !== "" &&
+    esporasExponente !== "" &&
+    ufcMantisa !== "" &&
+    ufcExponente !== "" &&
     dilucion.trim().length > 0 &&
     ncolonias !== "" &&
     ncoloniasdilucion !== "" &&
@@ -121,8 +125,8 @@ function RegistrarAnalisisModal({
     try {
       const mensaje = await produccionApi.registrarAnalisisCalidad(produccion.idop, {
         idtipoanalisis,
-        esporasml: Number(esporasml),
-        ufcml: Number(ufcml),
+        esporasml: Number(esporasMantisa) * Math.pow(10, Number(esporasExponente)),
+        ufcml: Number(ufcMantisa) * Math.pow(10, Number(ufcExponente)),
         dilucion: dilucion.trim(),
         ncolonias: Number(ncolonias),
         ncoloniasdilucion: Number(ncoloniasdilucion),
@@ -152,16 +156,22 @@ function RegistrarAnalisisModal({
         </SelectField>
         <div className="row g-3">
           <div className="col-6">
-            <TextField
+            <CampoCientifico
               label="Esporas/ml"
-              type="number"
-              required
-              value={esporasml}
-              onChange={(e) => setEsporasml(e.target.value)}
+              mantisa={esporasMantisa}
+              exponente={esporasExponente}
+              onMantisaChange={setEsporasMantisa}
+              onExponenteChange={setEsporasExponente}
             />
           </div>
           <div className="col-6">
-            <TextField label="UFC/ml" type="number" required value={ufcml} onChange={(e) => setUfcml(e.target.value)} />
+            <CampoCientifico
+              label="UFC/ml"
+              mantisa={ufcMantisa}
+              exponente={ufcExponente}
+              onMantisaChange={setUfcMantisa}
+              onExponenteChange={setUfcExponente}
+            />
           </div>
         </div>
         <TextField label="Dilución" required value={dilucion} onChange={(e) => setDilucion(e.target.value)} />
@@ -197,5 +207,50 @@ function RegistrarAnalisisModal({
         </Button>
       </div>
     </Modal>
+  );
+}
+
+/** Captura un conteo en notación científica (mantisa × 10^exponente) en vez
+ * de un número plano, para que Esporas/ml y UFC/ml se registren y luego se
+ * muestren siempre de la misma forma (ej: 2×10^2). */
+function CampoCientifico({
+  label,
+  mantisa,
+  exponente,
+  onMantisaChange,
+  onExponenteChange,
+}: {
+  label: string;
+  mantisa: string;
+  exponente: string;
+  onMantisaChange: (v: string) => void;
+  onExponenteChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <span className="form-label small fw-semibold text-secondary-emphasis mb-1 d-block">
+        {label}
+        <span className="text-danger"> *</span>
+      </span>
+      <div className="d-flex align-items-center gap-2">
+        <input
+          type="number"
+          step="any"
+          className="form-control"
+          placeholder="Ej: 2"
+          value={mantisa}
+          onChange={(e) => onMantisaChange(e.target.value)}
+        />
+        <span className="text-secondary">× 10^</span>
+        <input
+          type="number"
+          step="1"
+          className="form-control"
+          placeholder="Ej: 2"
+          value={exponente}
+          onChange={(e) => onExponenteChange(e.target.value)}
+        />
+      </div>
+    </div>
   );
 }

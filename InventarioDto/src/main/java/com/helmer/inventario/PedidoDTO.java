@@ -15,11 +15,24 @@ public class PedidoDTO {
     // Sin @NotNull: un CLIENTE no lo envía, el controller lo completa con el
     // idcliente de su token antes de que el caso de uso lo valide (ver
     // RegistrarPedidoController y ContextoUsuarioActual.idclienteEfectivo).
+    // También queda nulo a propósito en un pedido sin cliente (reserva
+    // interna con idempleado en su lugar).
     private UUID idcliente;
+
+    // Id de Keycloak del empleado a cargo, cuando el pedido no tiene cliente
+    // (reserva interna). Exactamente uno de idcliente/idempleado debe venir
+    // lleno — lo valida PedidoValidator, no una anotación acá.
+    private UUID idempleado;
+
+    // Nunca lo envía el llamador: el controller siempre lo sobrescribe con
+    // ContextoUsuarioActual.idempresaEfectiva() antes de validar/registrar,
+    // igual que hace con idcliente — así no se puede spoofear la empresa.
+    private UUID idempresa;
 
     private Date fechasolicitud;
 
-    @NotNull(message = "Debe seleccionar una sede de destino para el pedido")
+    // Sin @NotNull: obligatoria solo para pedidos de cliente; un pedido sin
+    // cliente (reserva interna) no lleva sede. Lo exige PedidoValidator.
     private SedeDTO sede;
 
     @NotNull(message = "La fecha de envío es obligatoria")
@@ -47,6 +60,22 @@ public class PedidoDTO {
 
     public void setIdcliente(UUID idcliente) {
         this.idcliente = idcliente;
+    }
+
+    public UUID getIdempleado() {
+        return idempleado;
+    }
+
+    public void setIdempleado(UUID idempleado) {
+        this.idempleado = idempleado;
+    }
+
+    public UUID getIdempresa() {
+        return idempresa;
+    }
+
+    public void setIdempresa(UUID idempresa) {
+        this.idempresa = idempresa;
     }
 
     public Date getFechasolicitud() {
@@ -122,6 +151,16 @@ public class PedidoDTO {
 
         public Builder idcliente(UUID idcliente) {
             dto.setIdcliente(idcliente);
+            return this;
+        }
+
+        public Builder idempleado(UUID idempleado) {
+            dto.setIdempleado(idempleado);
+            return this;
+        }
+
+        public Builder idempresa(UUID idempresa) {
+            dto.setIdempresa(idempresa);
             return this;
         }
 

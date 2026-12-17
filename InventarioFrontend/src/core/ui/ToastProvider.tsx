@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             }}
           >
             <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: 380 }}>
-              <div className="modal-content text-center position-relative" style={{ background: "#ffffff", padding: "2rem 1.75rem 1.5rem" }}>
+              <div className="modal-content text-center position-relative" style={{ background: "var(--surface)", padding: "1.75rem 1.5rem 1.5rem" }}>
                 <button
                   type="button"
                   className="btn-close position-absolute top-0 end-0 m-3"
@@ -88,13 +88,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 >
                   {estilo.label}
                 </p>
-                <p className="mb-4" style={{ color: "#211f2e" }}>
+                <p className="mb-4" style={{ color: "var(--text)" }}>
                   {actual.text}
                 </p>
                 <button
                   type="button"
                   className="btn btn-sm mx-auto px-4 fw-semibold border-0"
-                  style={{ background: estilo.soft, color: estilo.accent, borderRadius: "999px" }}
+                  style={{ background: estilo.soft, color: estilo.accent, borderRadius: "var(--radius-sm)" }}
                   onClick={() => cerrar(actual.id)}
                 >
                   Cerrar

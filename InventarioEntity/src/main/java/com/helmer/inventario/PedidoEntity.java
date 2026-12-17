@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @Entity
@@ -19,14 +20,23 @@ public class PedidoEntity {
     @Id
     @Column(length = 10)
     private String idpedido;
+    // Nulo cuando el pedido es una reserva interna hecha por un empleado (ver
+    // idempleado) en vez de un pedido de cliente: exactamente uno de los dos
+    // queda lleno (PedidoValidator).
     @ManyToOne
-    @JoinColumn(name = "idcliente", nullable = false)
+    @JoinColumn(name = "idcliente")
     private ClienteEntity cliente;
     @Column(nullable = false)
     private Date fechasolicitud;
+    // Nulo junto con cliente: una reserva interna no se envía a ninguna sede.
     @ManyToOne
-    @JoinColumn(name = "idsede", nullable = false)
+    @JoinColumn(name = "idsede")
     private SedeEntity sede;
+    // Id de Keycloak del empleado a cargo, cuando el pedido no tiene cliente
+    // (mismo patrón que ProduccionEntity.idprofesional: no hay tabla local
+    // de empleados, Keycloak es el dueño de la cuenta).
+    @Column(name = "idempleado")
+    private UUID idempleado;
     @Column(nullable = false)
     private Date fechaenvio;
     @ManyToOne
